@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="lv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7f5" />
+    <title>Kūtsmēslu izkliedes karte</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="src/styles.css?v=risk-history-1" />
+    <script defer src="vendor/leaflet/leaflet.js"></script>
+    <script defer src="src/snow.js"></script>
+    <script defer src="src/risk.js?v=grid-canvas-1"></script>
+    <script defer src="src/snow-map.js?v=grid-canvas-1"></script>
+    <script defer src="src/snow-map-webgl.js?v=grid-webgl-3"></script>
+    <script defer src="src/main.js?v=risk-history-3"></script>
+  </head>
+  <body>
+    <main class="app">
+      <div id="map" aria-label="Latvijas pašvaldību un 1 × 1 km režģa karte"></div>
+
+      <header class="topbar">
+        <div><span class="eyebrow">KIRI</span><h1>Izkliedes risks</h1></div>
+        <div class="top-actions">
+          <select id="snapshotSelect" aria-label="Kartes datums" disabled>
+            <option value="latest">Aktuāli</option>
+          </select>
+          <button id="backButton" type="button" hidden>Visa Latvija</button>
+          <button id="viewButton" type="button">Kāpēc?</button>
+        </div>
+      </header>
+
+      <section id="riskView" class="sidebar" aria-label="Riska karte">
+        <strong>Riska karte</strong>
+        <p id="riskTimeLabel" class="sidebar-subtitle">Ielādē prognozi…</p>
+        <p id="riskHistoryNotice" class="sidebar-note" hidden></p>
+        <div class="risk-legend" aria-label="Riska statusu krāsas">
+          <span><i class="risk-restriction"></i>Izkliedes ierobežojums</span>
+          <span><i class="risk-warning"></i>Brīdinājums</span>
+          <span><i class="risk-clear"></i>Ierobežojums nav konstatēts</span>
+          <span><i class="risk-insufficient"></i>Nepietiek datu</span>
+        </div>
+        <p class="sidebar-note">Publiskā testa versija: sasaluma dati nav publicēti.</p>
+        <p class="sidebar-note">Prognoze ir brīdinājums. Lauka faktiskie apstākļi jāpārbauda pirms izkliedes.</p>
+      </section>
+
+      <section id="whyView" class="sidebar why-view" aria-label="Pamatojums" hidden>
+        <strong>Kāpēc?</strong>
+        <p class="sidebar-subtitle">Izvēlieties modeli, lai redzētu tā datus kartē.</p>
+        <p id="whyHistoryNotice" class="sidebar-note" hidden></p>
+        <div class="model-list" role="group" aria-label="Pamatojuma modeļi">
+          <button type="button" class="model-button" data-model="moisture"><span>Mitrums</span><small id="moistureStatus">Vēl nav novērtēts</small></button>
+          <button type="button" class="model-button" data-model="snow"><span>Sniegs</span><small id="snowStatus">Ielādē datus…</small></button>
+          <button type="button" class="model-button" data-model="frost"><span>Sasalums</span><small id="frostStatus">Vēl nav novērtēts</small></button>
+        </div>
+        <p id="modelNotice" class="sidebar-note" hidden></p>
+        <section id="snowControls" class="snow-controls" aria-label="Sniega prognozes laiks" hidden>
+          <strong id="snowTimeLabel">Ielādē sniega segas prognozi…</strong>
+          <input id="snowTimeSlider" type="range" min="0" max="0" value="0" aria-label="Prognozes stunda" />
+          <div id="snowTimeExtent" class="snow-time-extent"></div>
+          <div class="snow-legend" aria-label="Sniega segas biezuma krāsas">
+            <span><i class="snow-zero"></i>0 cm</span>
+            <span><i class="snow-thin"></i>0,1–1,9</span>
+            <span><i class="snow-medium"></i>2–4,9</span>
+            <span><i class="snow-deep"></i>5–9,9</span>
+            <span><i class="snow-heavy"></i>≥10 cm</span>
+          </div>
+        </section>
+        <section id="frostControls" class="frost-controls" aria-label="Sasaluma dati" hidden>
+          <strong>15 cm augsnes temperatūra</strong>
+          <div id="frostDate" class="snow-time-extent">Ielādē mērījumus…</div>
+          <div class="frost-legend" aria-label="Augsnes temperatūras krāsas">
+            <span><i class="frost-deep"></i>&lt; −2 °C</span>
+            <span><i class="frost-cold"></i>−2 līdz 0 °C</span>
+            <span><i class="frost-mild"></i>0 līdz 2 °C</span>
+            <span><i class="frost-warm"></i>≥ 2 °C</span>
+          </div>
+          <p class="sidebar-note">Diennakts vidējais 15 cm dziļumā, interpolēts no sešām stacijām. Kvalitātes karodziņi vēl nav filtrēti; virskārtas stāvoklis laukā var atšķirties.</p>
+          <div id="frostStations" class="frost-stations"></div>
+        </section>
+        <details class="extra-layers">
+          <summary>Papildu slāņi</summary>
+          <label><input id="toggleLandcover" type="checkbox" disabled /><span class="swatch landcover"></span>Grassland + Cropland</label>
+          <label><input id="toggleWater" type="checkbox" disabled /><span class="swatch water"></span>Ūdeņi</label>
+        </details>
+      </section>
+
+      <aside class="info" aria-live="polite" hidden>
+        <div id="infoLabel" class="info-label"></div>
+        <strong id="infoTitle"></strong>
+        <div id="infoDetail" class="info-detail"></div>
+        <div id="cellResult" class="cell-result" hidden>
+          <strong id="resultStatus"></strong>
+          <div id="resultReasons"></div>
+          <div id="resultMeta"></div>
+          <button id="whyCellButton" type="button">Skatīt pamatojumu →</button>
+          <div id="frostHistory" class="frost-history" hidden>
+            <strong>Temperatūras gaita kopš 1. septembra</strong>
+            <svg id="frostChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas interpolētās augsnes temperatūras vēsture"></svg>
+            <div id="frostChartMeta"></div>
+          </div>
+        </div>
+      </aside>
+
+      <div id="status" class="status" role="status">Ielādē karti…</div>
+    </main>
+  </body>
+</html>

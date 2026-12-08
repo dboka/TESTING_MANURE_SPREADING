@@ -1,0 +1,13 @@
+_site/
+__pycache__/
+.env*
+analysis/
+data/source/
+data/frost/
+data/archive/snapshots/
+data/risk_history/20*.json
+data/snow/history/
+*.sqlite
+*.RDATA
+HTDRY*
+TPT15*

@@ -1,8 +1,9 @@
-"""Reject any tracked file outside the public testing allowlist."""
+"""Reject raw CLIDATA sources and connection details from the public repo."""
 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -13,11 +14,14 @@ EXACT = {
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
+    "data/frost/latest.json", "data/frost/stations.json",
     "scripts/audit_public.py", "scripts/build_pages.py",
     "scripts/update_snow.py", "scripts/snow_history.py",
 }
-PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/")
+PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
+            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
+CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)
 
 
 def main() -> None:
@@ -30,16 +34,26 @@ def main() -> None:
         if relative not in EXACT and not relative.startswith(PREFIXES):
             raise RuntimeError(f"File outside public allowlist: {relative}")
         if path.suffix.lower() in FORBIDDEN_SUFFIXES or any(
-            term in relative.lower() for term in ("clidata", "tpt15", "htdry", "frost")
+            term in relative.lower() for term in ("clidata", "tpt15", "htdry", "source")
         ):
             raise RuntimeError(f"Forbidden tracked file: {relative}")
         if (ROOT / path).is_symlink():
             raise RuntimeError(f"Linked tracked file: {relative}")
-    for relative, key in (("data/archive/index.json", "snapshots"),
-                          ("data/risk_history/index.json", "entries")):
-        if json.loads((ROOT / relative).read_text(encoding="utf-8")).get(key) != []:
-            raise RuntimeError(f"Private history found in {relative}")
-    print(f"Audited {len(paths)} public tracked files; no CLIDATA paths or data formats")
+        if relative.startswith(("data/frost/", "data/archive/", "data/risk_history/")):
+            text = (ROOT / path).read_text(encoding="utf-8")
+            if CONNECTION_PATTERN.search(text) or "CLIDATA" in text.upper() or "RDATA" in text.upper():
+                raise RuntimeError(f"Possible connection detail in {relative}")
+    tracked = {path.as_posix() for path in paths}
+    archive = json.loads((ROOT / "data/archive/index.json").read_text(encoding="utf-8"))
+    for entry in archive["snapshots"]:
+        for key in ("forecast_path", "config_path", "frost_path", "stations_path"):
+            if f"data/archive/{entry[key]}" not in tracked:
+                raise RuntimeError(f"Untracked archive display file: {entry[key]}")
+    history = json.loads((ROOT / "data/risk_history/index.json").read_text(encoding="utf-8"))
+    for entry in history["entries"]:
+        if f"data/risk_history/{entry['path']}" not in tracked:
+            raise RuntimeError(f"Untracked risk history file: {entry['path']}")
+    print(f"Audited {len(paths)} public tracked files; raw sources and connection details excluded")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
-"""Build the CLIDATA-free Pages artifact from an explicit file allowlist."""
+"""Build Pages from display data while excluding raw sources and credentials."""
 
 from __future__ import annotations
 
 import shutil
+import json
 from pathlib import Path
 
 
@@ -15,6 +16,8 @@ FILES = (
     "data/risk_history/index.json",
     "data/snow/config.json",
     "data/snow/forecast.json",
+    "data/frost/latest.json",
+    "data/frost/stations.json",
 )
 DIRECTORIES = (
     "src",
@@ -24,6 +27,15 @@ DIRECTORIES = (
     "data/tiles",
 )
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
+
+
+def copy_json(relative: str) -> None:
+    source = ROOT / relative
+    if not source.is_file() or source.is_symlink() or source.suffix != ".json":
+        raise RuntimeError(f"Missing or linked display JSON: {source}")
+    destination = OUTPUT / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, destination)
 
 
 def main() -> None:
@@ -43,11 +55,29 @@ def main() -> None:
         if any(path.is_symlink() for path in source.rglob("*")):
             raise RuntimeError(f"Linked file in public directory: {source}")
         shutil.copytree(source, OUTPUT / relative)
+    for source in (ROOT / "data/frost/history").glob("*.json"):
+        if not source.stem.isdigit():
+            raise RuntimeError(f"Unexpected frost history file: {source.name}")
+        copy_json(source.relative_to(ROOT).as_posix())
+    archive = json.loads((ROOT / "data/archive/index.json").read_text(encoding="utf-8"))
+    for entry in archive["snapshots"]:
+        for key in ("forecast_path", "config_path", "frost_path", "stations_path"):
+            relative = Path(entry[key])
+            if relative.parts[0] != "snapshots" or relative.name not in {
+                "forecast.json", "config.json", "frost.json", "stations.json"
+            }:
+                raise RuntimeError(f"Unexpected archive path: {relative}")
+            copy_json((Path("data/archive") / relative).as_posix())
+    history = json.loads((ROOT / "data/risk_history/index.json").read_text(encoding="utf-8"))
+    for entry in history["entries"]:
+        if entry["path"] != f"{entry['date']}.json":
+            raise RuntimeError(f"Unexpected risk history path: {entry['path']}")
+        copy_json(f"data/risk_history/{entry['path']}")
     files = [path for path in OUTPUT.rglob("*") if path.is_file()]
     for path in files:
         relative = path.relative_to(OUTPUT)
         if path.suffix.lower() in FORBIDDEN_SUFFIXES or any(
-            word in relative.as_posix().lower() for word in ("clidata", "tpt15", "htdry", "frost")
+            word in relative.as_posix().lower() for word in ("clidata", "tpt15", "htdry", "source")
         ):
             raise RuntimeError(f"Forbidden Pages file: {relative}")
     print(f"Pages artifact: {len(files)} public files")

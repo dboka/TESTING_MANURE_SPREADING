@@ -3,11 +3,12 @@ __pycache__/
 .env*
 analysis/
 data/source/
-data/frost/
-data/archive/snapshots/
-data/risk_history/20*.json
+data/frost/source/
 data/snow/history/
 *.sqlite
 *.RDATA
+*.csv
+*.parquet
+*.db
 HTDRY*
 TPT15*

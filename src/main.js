@@ -118,6 +118,8 @@ let snowSequence = 0;
 let selectedCellFeature;
 let snowDisplayedHour;
 let snowClockHour = new Date().toISOString().slice(0, 13);
+let snowRefreshCheckedAt = Date.now();
+let snowRefreshFailed = false;
 let viewMode = "risk";
 let activeModel = "snow";
 let archiveEntries = [];
@@ -469,7 +471,7 @@ function loadSnowData() {
   if (!snowDataPromise) {
     snowDataLoadedAt = Date.now();
     snowDataPromise = Promise.all([
-      fetch(`${DATA_ROOT}/snow/forecast.json`).then((response) => {
+      fetch(`${DATA_ROOT}/snow/forecast.json`, { cache: "no-store" }).then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       }),
@@ -1336,6 +1338,7 @@ setInterval(() => {
   const hour = new Date().toISOString().slice(0, 13);
   if (hour !== snowClockHour) {
     snowClockHour = hour;
+    snowRefreshCheckedAt = Date.now();
     loadArchiveIndex().catch(() => {});
     if (!selectedArchive) {
       loadSnowMap().catch((error) => {
@@ -1343,6 +1346,19 @@ setInterval(() => {
         showStatus(`Neizdevās atjaunot sniega prognozi; rāda pēdējo veiksmīgo versiju. ${error.message}`);
       });
     }
+  }
+  if (!selectedArchive && !document.hidden && Date.now() - snowRefreshCheckedAt >= 11 * 60_000) {
+    snowRefreshCheckedAt = Date.now();
+    loadSnowData().then(async ({ forecast }) => {
+      if (forecast.source_sha256 !== snowForecast?.source_sha256) await loadSnowMap();
+      if (snowRefreshFailed) {
+        snowRefreshFailed = false;
+        showStatus("");
+      }
+    }).catch((error) => {
+      snowRefreshFailed = true;
+      showStatus(`Neizdevās pārbaudīt jaunāku sniega prognozi; rāda pēdējo veiksmīgo versiju. ${error.message}`);
+    });
   }
   if (!selectedArchive && selectedCellFeature && selectedMunicipality && hour !== snowDisplayedHour) {
     selectCell(selectedCellFeature);

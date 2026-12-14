@@ -13,10 +13,11 @@ import os
 import re
 import sqlite3
 import tempfile
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from ftplib import error_perm
+from ftplib import all_errors, error_perm
 from pathlib import Path
 
 from ascat625_common import ROOT, climatology, encode_climatology, read_swath
@@ -45,25 +46,30 @@ def open_state(path: Path) -> sqlite3.Connection:
     return db
 
 
-def month_files(ftp, month: str) -> list[str]:
+def month_files(month: str) -> list[str]:
     year, number = month.split("-")
     paths = []
-    for satellite in SATELLITES:
-        folder = f"/h129/netcdf/{satellite}/{year}/{number}"
-        try:
-            for path in ftp.nlst(folder):
-                match = NAME.search(path)
-                if match and match.group(1).startswith(year + number):
-                    paths.append(path)
-        except error_perm as error:
-            if not str(error).startswith("550"):
-                raise
+    # Listing connections otherwise sit idle while an entire month downloads.
+    ftp = connect()
+    try:
+        for satellite in SATELLITES:
+            folder = f"/h129/netcdf/{satellite}/{year}/{number}"
+            try:
+                for path in ftp.nlst(folder):
+                    match = NAME.search(path)
+                    if match and match.group(1).startswith(year + number):
+                        paths.append(path)
+            except error_perm as error:
+                if not str(error).startswith("550"):
+                    raise
+    finally:
+        ftp.close()
     return sorted(set(paths))
 
 
-def ingest_month(db: sqlite3.Connection, ftp, month: str, scratch: Path,
+def ingest_month(db: sqlite3.Connection, month: str, scratch: Path,
                  workers: int, remaining: int | None) -> int:
-    paths = month_files(ftp, month)
+    paths = month_files(month)
     if not paths:
         raise RuntimeError(f"H129 has no files in {month}; check archive coverage")
     known = {row[0] for row in db.execute("SELECT name FROM files WHERE month=?", (month,))}
@@ -159,21 +165,25 @@ def main() -> None:
         raise ValueError("Invalid month range or worker count")
     load_env(args.credentials_env_file)
     db = open_state(args.state)
-    ftp = connect()
-    try:
-        done = 0
-        with tempfile.TemporaryDirectory(prefix="kiri_h129_", dir=args.scratch) as temporary:
-            for month in MONTHS:
-                if not args.from_month <= month <= args.to_month:
-                    continue
-                if db.execute("SELECT 1 FROM months WHERE month=?", (month,)).fetchone():
-                    continue
-                budget = None if args.max_files is None else args.max_files - done
-                if budget is not None and budget <= 0:
+    done = 0
+    with tempfile.TemporaryDirectory(prefix="kiri_h129_", dir=args.scratch) as temporary:
+        for month in MONTHS:
+            if not args.from_month <= month <= args.to_month:
+                continue
+            if db.execute("SELECT 1 FROM months WHERE month=?", (month,)).fetchone():
+                continue
+            budget = None if args.max_files is None else args.max_files - done
+            if budget is not None and budget <= 0:
+                break
+            for attempt in range(1, 11):
+                try:
+                    done += ingest_month(db, month, Path(temporary), args.workers, budget)
                     break
-                done += ingest_month(db, ftp, month, Path(temporary), args.workers, budget)
-    finally:
-        ftp.quit()
+                except (*all_errors, OSError, EOFError) as error:
+                    if attempt == 10:
+                        raise
+                    print(f"H129 {month}: FTP interruption ({type(error).__name__}); retry {attempt}/10", flush=True)
+                    time.sleep(min(300, 15 * attempt))
     publish(db, args.state)
     db.close()
 

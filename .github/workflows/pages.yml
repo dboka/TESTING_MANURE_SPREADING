@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Update LVGMC forecasts"]
+    workflows: ["Update KIRI nightly data"]
     types: [completed]
 
 permissions:

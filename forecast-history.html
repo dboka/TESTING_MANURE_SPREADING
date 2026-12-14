@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="lv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KIRI prognožu vēsture</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; color: #172a35; background: #f5f8f6; margin: 0; }
+    main { max-width: 900px; margin: 2rem auto; padding: 1.5rem; background: white; border-radius: 12px; }
+    a { color: #145c88; } table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .65rem; border-bottom: 1px solid #dce5e6; text-align: left; vertical-align: top; }
+    th { background: #e9f1f0; } small { color: #4b6269; }
+    @media (max-width: 650px) { table { font-size: .85rem; } th, td { padding: .3rem; } }
+  </style>
+</head>
+<body><main>
+  <p><a href="index.html">← Atpakaļ uz karti</a></p>
+  <h1>Prognožu versiju vēsture</h1>
+  <p>Katru nakti saglabātā LVĢMC sniega un nokrišņu prognozes versija. Vienāda avota datne glabājas tikai vienu reizi. H SAF H28 pārlidojumu vēsturi var izvēlēties <a href="index.html">kartes mitruma sadaļā</a>.</p>
+  <p id="status">Ielādē vēsturi…</p>
+  <table><thead><tr><th>Saglabāšanas datums (UTC)</th><th>Sniega prognoze</th><th>Nokrišņu prognoze</th><th>H28 jaunākais pārlidojums</th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+  const stamp = value => value ? new Date(value).toLocaleString("lv-LV", { timeZone: "Europe/Riga", dateStyle: "short", timeStyle: "short" }) : "—";
+  fetch("data/forecast_history/index.json", { cache: "no-store" }).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).then(index => {
+    const rows = document.querySelector("#rows");
+    for (const snapshot of index.snapshots.slice().reverse()) {
+      const tr = document.createElement("tr");
+      const day = document.createElement("td");
+      day.textContent = `${snapshot.date_utc} · ${stamp(snapshot.captured_at_utc)}`;
+      tr.append(day);
+      for (const kind of ["snow", "precipitation"]) {
+        const td = document.createElement("td");
+        const version = snapshot.forecasts[kind];
+        const a = document.createElement("a");
+        a.href = `data/forecast_history/${version.path}`;
+        a.textContent = stamp(version.issue_utc);
+        a.title = `${version.source_sha256} · JSON gzip`;
+        td.append(a);
+        tr.append(td);
+      }
+      const hsaf = document.createElement("td");
+      hsaf.textContent = stamp(snapshot.hsaf_latest_pass_utc);
+      tr.append(hsaf);
+      rows.append(tr);
+    }
+    document.querySelector("#status").textContent = `${index.snapshots.length} nakts ieraksti`;
+  }).catch(error => { document.querySelector("#status").textContent = `Vēsturi neizdevās ielādēt: ${error.message}`; });
+</script>
+</body></html>

@@ -5,3 +5,4 @@ pyproj>=3.6,<4
 scipy>=1.15,<2
 shapely>=2,<3
 pyarrow>=17,<30
+rasterio>=1.4,<2

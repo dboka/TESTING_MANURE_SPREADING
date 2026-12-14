@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "_site"
 FILES = (
     "index.html",
+    "forecast-history.html",
     "data/municipalities.geojson",
     "data/archive/index.json",
     "data/risk_history/index.json",
@@ -18,6 +19,7 @@ FILES = (
     "data/snow/forecast.json",
     "data/precipitation/forecast.json",
     "data/precipitation/status.json",
+    "data/nightly/status.json",
     "data/frost/latest.json",
     "data/frost/stations.json",
 )
@@ -28,6 +30,7 @@ DIRECTORIES = (
     "data/snow/layouts",
     "data/tiles",
     "data/hsaf",
+    "data/forecast_history",
 )
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 

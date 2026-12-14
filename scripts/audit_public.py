@@ -10,19 +10,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", "README.md", "index.html",
+    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", "README.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
     "data/precipitation/forecast.json", "data/precipitation/status.json",
+    "data/nightly/status.json",
     "data/frost/latest.json", "data/frost/stations.json",
     "scripts/audit_public.py", "scripts/build_pages.py",
     "scripts/update_snow.py", "scripts/snow_history.py",
     "scripts/update_precipitation.py", "scripts/update_lvgmc.py", "scripts/test_update_precipitation.py",
-    "scripts/import_hsaf.py",
+    "scripts/import_hsaf.py", "scripts/update_hsaf_h28.py", "scripts/update_nightly.py",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
-            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/")
+            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
+            "data/forecast_history/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)
 
@@ -56,6 +58,20 @@ def main() -> None:
     for entry in history["entries"]:
         if f"data/risk_history/{entry['path']}" not in tracked:
             raise RuntimeError(f"Untracked risk history file: {entry['path']}")
+    forecast_history = json.loads((ROOT / "data/forecast_history/index.json").read_text(encoding="utf-8"))
+    for snapshot in forecast_history["snapshots"]:
+        for product in ("snow", "precipitation"):
+            version = snapshot["forecasts"][product]
+            expected = f"versions/{product}/{version['source_sha256']}.json.gz"
+            if version["path"] != expected or f"data/forecast_history/{expected}" not in tracked:
+                raise RuntimeError(f"Missing archived {product} forecast for {snapshot['date_utc']}")
+    hsaf = json.loads((ROOT / "data/hsaf/index.json").read_text(encoding="utf-8"))
+    if hsaf["current_path"] != "current.bin" or "data/hsaf/current.bin" not in tracked:
+        raise RuntimeError("Missing H28 current map")
+    for entry in hsaf["overpasses"]:
+        relative = f"data/hsaf/{entry['path']}"
+        if not entry["path"].startswith("overpasses/") or relative not in tracked:
+            raise RuntimeError(f"Missing H28 overpass: {relative}")
     print(f"Audited {len(paths)} public tracked files; raw sources and connection details excluded")
 
 

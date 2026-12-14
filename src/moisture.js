@@ -24,7 +24,7 @@
     const chart = $("#moistureChart");
     const chartMeta = $("#moistureChartMeta");
     let active = false;
-    let hsaf, geometry, cellLookup, current, passBytes, layer;
+    let hsaf, hsafStatus, geometry, cellLookup, current, passBytes, layer;
     let selectedId, municipalityCode, selectedPass = "current", request = 0;
     const jsonCache = new Map();
     const byteCache = new Map();
@@ -45,6 +45,10 @@
       return cached(byteCache, path, async (url) => {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+        if (url.endsWith(".gz")) {
+          if (!window.DecompressionStream) throw new Error("Pārlūks neatbalsta gzip datu lasīšanu");
+          return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        }
         return new Uint8Array(await response.arrayBuffer());
       });
     }
@@ -94,6 +98,10 @@
         : `H28 pēdējie novērojumi · ${stamp(hsaf.latest_pass_utc)}`;
       meta.textContent = chosen ? `${chosen.cell_count.toLocaleString("lv-LV")} novērotas šūnas · ${chosen.flagged_count} ar kvalitātes karodziņu`
         : `Pēdējais pārlidojums ${stamp(hsaf.latest_pass_utc)} · atjaunots ${stamp(hsaf.updated_at_utc)}`;
+      const ageHours = (Date.now() - Date.parse(hsaf.latest_pass_utc)) / 3600000;
+      if (hsafStatus?.ok === false || ageHours > 72) {
+        meta.textContent += ` · ⚠ H28 dati var būt novecojuši${hsafStatus?.attempted_at_utc ? `; pēdējais mēģinājums ${stamp(hsafStatus.attempted_at_utc)}` : ""}`;
+      }
       setLegend(["0–24 %", "25–49 %", "50–74 %", "75–100 %", "Kvalitātes karodziņš"]);
       note.textContent = "H SAF H28 relatīvais augsnes piesātinājums, faktiski satelīta novērojumi. 2015–2024 klimatoloģijas joslas H28 produktam nav pieejamas: KIRI arhīva klimatoloģija ir citam produktam (Copernicus SWI010).";
       modelStatus.textContent = "H28 novērojumi";
@@ -104,13 +112,17 @@
       label.textContent = "Ielādē mitruma datus…";
       meta.textContent = "";
       try {
-        const next = await fetchJson("data/hsaf/index.json", true);
+        const [next, nightly] = await Promise.all([
+          fetchJson("data/hsaf/index.json", true),
+          fetchJson("data/nightly/status.json", true).catch(() => null),
+        ]);
         if (next.product !== "H SAF H28") throw new Error("H28 datu formāts nav derīgs");
         await loadGeometry(next.geometry_path, next.point_layout_hash, next.cell_count);
         const nextCurrent = await bytes(`data/hsaf/${next.current_path}`);
         if (nextCurrent.length !== next.cell_count * 10) throw new Error("H28 šūnu datu garums nav derīgs");
         if (seq !== request || !active) return;
         hsaf = next;
+        hsafStatus = nightly?.products?.hsaf_h28;
         current = nextCurrent;
         passes.replaceChildren(new Option("Pēdējais un iepriekšējais pārlidojums", "current"),
           ...hsaf.overpasses.slice().reverse().map((entry) =>

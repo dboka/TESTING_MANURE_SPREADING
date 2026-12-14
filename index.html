@@ -7,14 +7,15 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=moisture-1" />
+    <link rel="stylesheet" href="src/styles.css?v=ascat625-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
     <script defer src="src/snow-map.js?v=moisture-1"></script>
     <script defer src="src/snow-map-webgl.js?v=moisture-1"></script>
-    <script defer src="src/moisture.js?v=moisture-1"></script>
-    <script defer src="src/main.js?v=moisture-1"></script>
+    <script defer src="src/ascat625.js?v=ascat625-1"></script>
+    <script defer src="src/moisture.js?v=ascat625-1"></script>
+    <script defer src="src/main.js?v=ascat625-1"></script>
   </head>
   <body>
     <main class="app">
@@ -58,6 +59,7 @@
           <div class="moisture-products" role="group" aria-label="Mitruma produkts">
             <button type="button" data-moisture-product="ifs" aria-pressed="true">ECMWF IFS</button>
             <button type="button" data-moisture-product="hsaf" aria-pressed="false">HSAF Soil Moisture</button>
+            <button type="button" data-moisture-product="ascat" aria-pressed="false">HSAF ASCAT 6,25 km + klimatoloģija</button>
           </div>
           <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
           <div id="moistureMeta" class="snow-time-extent"></div>
@@ -65,6 +67,24 @@
           <select id="moisturePassSelect" aria-label="H28 pārlidojums" hidden></select>
           <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
           <p id="moistureNote" class="sidebar-note"></p>
+          <div id="ascatControls" hidden>
+            <label for="ascatDate">Datums</label>
+            <select id="ascatDate" aria-label="ASCAT novērojuma datums"></select>
+            <label for="ascatPass">Pārlidojums</label>
+            <select id="ascatPass" aria-label="ASCAT pārlidojums"></select>
+            <label for="ascatMetric">Kartes rādītājs</label>
+            <select id="ascatMetric" aria-label="ASCAT kartes rādītājs">
+              <option value="current">Relatīvais mitrums</option>
+              <option value="anomaly">Anomālija, procentpunkti</option>
+              <option value="rank">Percentiles josla</option>
+              <option value="p10">Klimatoloģija P10</option>
+              <option value="p25">Klimatoloģija P25</option>
+              <option value="p75">Klimatoloģija P75</option>
+              <option value="p90">Klimatoloģija P90</option>
+            </select>
+            <div id="ascatLegend" class="moisture-legend"></div>
+            <p id="ascatNote" class="sidebar-note"></p>
+          </div>
         </section>
         <section id="snowControls" class="snow-controls" aria-label="Sniega prognozes laiks" hidden>
           <strong id="snowTimeLabel">Ielādē sniega segas prognozi…</strong>
@@ -117,6 +137,12 @@
             <svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg>
             <div id="moistureChartMeta" class="snow-time-extent"></div>
           </div>
+        </div>
+        <div id="ascatCell" class="cell-result" hidden>
+          <strong id="ascatCellTitle"></strong>
+          <div id="ascatCellMeta" class="snow-time-extent"></div>
+          <svg id="ascatChart" viewBox="0 0 300 130" role="img" aria-label="ASCAT punkta novērojumi un klimatoloģija"></svg>
+          <div id="ascatChartMeta" class="snow-time-extent"></div>
         </div>
       </aside>
 

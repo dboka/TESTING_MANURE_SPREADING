@@ -69,7 +69,9 @@ const modelStatuses = {
   snow: document.querySelector("#snowStatus"),
   frost: document.querySelector("#frostStatus"),
 };
-const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture);
+const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture,
+  (hasKiriCell) => { if (hasKiriCell && selectedCellFeature) selectCell(selectedCellFeature);
+    else infoPanel.hidden = true; });
 const toggleLandcover = document.querySelector("#toggleLandcover");
 const toggleWater = document.querySelector("#toggleWater");
 const snowControls = document.querySelector("#snowControls");
@@ -326,6 +328,7 @@ function clearSelection() {
 }
 
 function selectCell(feature) {
+  if (viewMode === "why" && activeModel === "moisture" && moisture.isAscat()) return;
   const sequence = ++snowSequence;
   selectedMunicipality = municipalityByCode?.get(String(feature.properties.municipality_code));
   if (!selectedMunicipality) throw new Error("Šūnas pašvaldība nav atrasta");

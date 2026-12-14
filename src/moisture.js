@@ -11,7 +11,7 @@
     60: "reta veģetācija", 40: "aramzeme", 50: "apbūve", 70: "sniegs/ledus",
     80: "pastāvīgs ūdens", 200: "atklāta jūra" };
 
-  function create(map, createLayer, modelStatus) {
+  function create(map, createLayer, modelStatus, restoreKiri) {
     const controls = $("#moistureControls");
     const label = $("#moistureTimeLabel");
     const meta = $("#moistureMeta");
@@ -25,6 +25,7 @@
     const chart = $("#moistureChart");
     const chartMeta = $("#moistureChartMeta");
     const buttons = Array.from(document.querySelectorAll("[data-moisture-product]"));
+    const ascat = KiriAscat625.create(map, modelStatus, restoreKiri);
     let active = false;
     let product = "ifs";
     let ifs, hsaf, geometry, cellLookup, current, passBytes, layer;
@@ -274,13 +275,22 @@
       controls.hidden = !visible;
       if (!visible) {
         ++request;
+        ascat.activate(false, !!selectedId);
         cellPanel.hidden = true;
         if (layer && map.hasLayer(layer)) map.removeLayer(layer);
         return;
       }
       slider.hidden = product !== "ifs";
       passes.hidden = product !== "hsaf";
+      legend.hidden = product === "ascat";
+      note.hidden = product === "ascat";
       buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.moistureProduct === product)));
+      ascat.activate(product === "ascat", !!selectedId);
+      if (product === "ascat") {
+        cellPanel.hidden = true;
+        if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+        return;
+      }
       if (layer && !map.hasLayer(layer)) layer.addTo(map);
       if (product === "ifs" && ifs && geometry) { renderIFS(); return; }
       if (product === "hsaf" && hsaf && geometry && passBytes) { renderHSAF(); return; }
@@ -319,7 +329,7 @@
     setInterval(() => {
       if (active && product === "ifs") loadProduct();
     }, 15 * 60 * 1000);
-    return { activate, selectCell };
+    return { activate, selectCell, isAscat: () => product === "ascat" };
   }
   window.KiriMoisture = { create };
 })();

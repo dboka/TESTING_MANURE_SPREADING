@@ -11,11 +11,10 @@
     60: "reta veģetācija", 40: "aramzeme", 50: "apbūve", 70: "sniegs/ledus",
     80: "pastāvīgs ūdens", 200: "atklāta jūra" };
 
-  function create(map, createLayer, modelStatus, restoreKiri) {
+  function create(map, createLayer, modelStatus) {
     const controls = $("#moistureControls");
     const label = $("#moistureTimeLabel");
     const meta = $("#moistureMeta");
-    const slider = $("#moistureTimeSlider");
     const passes = $("#moisturePassSelect");
     const legend = $("#moistureLegend");
     const note = $("#moistureNote");
@@ -24,12 +23,9 @@
     const cellDetails = $("#moistureCellDetails");
     const chart = $("#moistureChart");
     const chartMeta = $("#moistureChartMeta");
-    const buttons = Array.from(document.querySelectorAll("[data-moisture-product]"));
-    const ascat = KiriAscat625.create(map, modelStatus, restoreKiri);
     let active = false;
-    let product = "ifs";
-    let ifs, hsaf, geometry, cellLookup, current, passBytes, layer;
-    let selectedId, municipalityCode, forecastStep = 0, selectedPass = "current", request = 0;
+    let hsaf, geometry, cellLookup, current, passBytes, layer;
+    let selectedId, municipalityCode, selectedPass = "current", request = 0;
     const jsonCache = new Map();
     const byteCache = new Map();
 
@@ -76,31 +72,6 @@
       layer = new Layer();
       if (active) layer.addTo(map);
     }
-    function ifsPoint(cellIndex) {
-      return ifs?.points[ifs.cell_point_indices[cellIndex]];
-    }
-    function renderIFS() {
-      const values = ifs.points.map((point) => point[2][forecastStep]).filter((value) => value !== null);
-      if (!values.length) throw new Error("Šai prognozes stundai nav derīgu vērtību");
-      values.sort((a, b) => a - b);
-      const cuts = [0.25, 0.5, 0.75].map((fraction) => values[Math.floor((values.length - 1) * fraction)]);
-      const bins = new Uint8Array(ifs.cell_count);
-      for (let i = 0; i < bins.length; i++) {
-        const value = ifsPoint(i)?.[2][forecastStep];
-        if (value !== null && value !== undefined) bins[i] = value <= cuts[0] ? 1
-          : value <= cuts[1] ? 2 : value <= cuts[2] ? 3 : 4;
-      }
-      replaceLayer(bins);
-      label.textContent = `IFS ${stamp(ifs.hours[forecastStep])} · +${ifs.steps[forecastStep]} h`;
-      meta.textContent = `Cikls ${stamp(ifs.cycle_utc)} · atjaunots ${stamp(ifs.updated_at_utc)} UTC datiem`;
-      setLegend([`≤ ${number.format(cuts[0] / 10)} %`,
-        `${number.format(cuts[0] / 10)}–${number.format(cuts[1] / 10)} %`,
-        `${number.format(cuts[1] / 10)}–${number.format(cuts[2] / 10)} %`,
-        `> ${number.format(cuts[2] / 10)} %`]);
-      note.textContent = "Volumetriskais mitrums (m³/m³ × 100), 0–7 cm. IFS sākotnējais režģis 0,1°; KIRI 1 × 1 km šūnām piesaistīts tuvākais modeļa punkts. Tā nav fiziska izšķirtspējas paaugstināšana.";
-      modelStatus.textContent = `IFS +${ifs.steps[forecastStep]} h`;
-      renderCell();
-    }
     function record(data, index, slot = 0) {
       if (!data || index === undefined) return null;
       const offset = index * (data === current ? 10 : 5) + slot;
@@ -133,36 +104,21 @@
       label.textContent = "Ielādē mitruma datus…";
       meta.textContent = "";
       try {
-        if (product === "ifs") {
-          const next = await fetchJson("data/ifs/forecast.json", true);
-          if (next.model !== "ECMWF IFS" || next.parameter !== "vsw" || next.steps.length !== 25 ||
-              next.cell_point_indices.length !== next.cell_count || next.points.length !== next.point_count ||
-              next.hours.length !== 25) throw new Error("IFS datu formāts nav derīgs");
-          await loadGeometry(next.geometry_path, next.point_layout_hash, next.cell_count);
-          if (seq !== request || !active) return;
-          ifs = next;
-          slider.max = String(ifs.steps.length - 1);
-          forecastStep = Math.min(forecastStep, ifs.steps.length - 1);
-          slider.value = String(forecastStep);
-          renderIFS();
-        } else {
-          const next = await fetchJson("data/hsaf/index.json", true);
-          if (next.product !== "H SAF H28") throw new Error("H28 datu formāts nav derīgs");
-          await loadGeometry(next.geometry_path, next.point_layout_hash, next.cell_count);
-          const nextCurrent = await bytes(`data/hsaf/${next.current_path}`);
-          if (nextCurrent.length !== next.cell_count * 10) throw new Error("H28 šūnu datu garums nav derīgs");
-          if (seq !== request || !active) return;
-          hsaf = next;
-          current = nextCurrent;
-          passes.replaceChildren(new Option("Pēdējais un iepriekšējais pārlidojums", "current"),
-            ...hsaf.overpasses.slice().reverse().map((entry) =>
-              new Option(`${stamp(entry.mid_utc)} · ${entry.satellite}`, entry.id)));
-          selectedPass = "current";
-          passes.value = selectedPass;
-          passBytes = current;
-          if (seq !== request || !active) return;
-          renderHSAF();
-        }
+        const next = await fetchJson("data/hsaf/index.json", true);
+        if (next.product !== "H SAF H28") throw new Error("H28 datu formāts nav derīgs");
+        await loadGeometry(next.geometry_path, next.point_layout_hash, next.cell_count);
+        const nextCurrent = await bytes(`data/hsaf/${next.current_path}`);
+        if (nextCurrent.length !== next.cell_count * 10) throw new Error("H28 šūnu datu garums nav derīgs");
+        if (seq !== request || !active) return;
+        hsaf = next;
+        current = nextCurrent;
+        passes.replaceChildren(new Option("Pēdējais un iepriekšējais pārlidojums", "current"),
+          ...hsaf.overpasses.slice().reverse().map((entry) =>
+            new Option(`${stamp(entry.mid_utc)} · ${entry.satellite}`, entry.id)));
+        selectedPass = "current";
+        passes.value = selectedPass;
+        passBytes = current;
+        renderHSAF();
       } catch (error) {
         if (seq !== request || !active) return;
         label.textContent = `${layer ? "Atjaunošana neizdevās; rāda pēdējos derīgos datus" : "Mitruma datus neizdevās ielādēt"}: ${error.message}`;
@@ -215,7 +171,7 @@
           const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
           return JSON.parse(await new Response(stream).text());
         })));
-        if (!active || product !== "hsaf" || selectedId !== cellId) return;
+        if (!active || selectedId !== cellId) return;
         const values = [];
         for (const [seriesIndex, history] of payloads.entries()) {
           if (seriesIndex) values.push({ date: "", value: null });
@@ -242,14 +198,7 @@
         chart.replaceChildren();
         return;
       }
-      if (product === "ifs" && ifs) {
-        const point = ifsPoint(index);
-        const raw = point?.[2][forecastStep];
-        cellTitle.textContent = raw === null || raw === undefined ? "IFS: nav datu" : `IFS: ${number.format(raw / 10)} %`;
-        cellDetails.textContent = `Volumetriskais mitrums · ${stamp(ifs.hours[forecastStep])} · 0–7 cm · IFS punkts ${point?.[0]}° N, ${point?.[1]}° E`;
-        plot(ifs.steps.map((step, i) => ({ date: `+${step} h`, value: point?.[2][i] === null
-          ? null : point?.[2][i] / 10 })), 100, "prognozes soļi");
-      } else if (product === "hsaf" && hsaf) {
+      if (hsaf) {
         const latest = record(current, index);
         const previous = record(current, index, 5);
         const shown = record(passBytes, index);
@@ -275,25 +224,12 @@
       controls.hidden = !visible;
       if (!visible) {
         ++request;
-        ascat.activate(false, !!selectedId);
-        cellPanel.hidden = true;
-        if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-        return;
-      }
-      slider.hidden = product !== "ifs";
-      passes.hidden = product !== "hsaf";
-      legend.hidden = product === "ascat";
-      note.hidden = product === "ascat";
-      buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.moistureProduct === product)));
-      ascat.activate(product === "ascat", !!selectedId);
-      if (product === "ascat") {
         cellPanel.hidden = true;
         if (layer && map.hasLayer(layer)) map.removeLayer(layer);
         return;
       }
       if (layer && !map.hasLayer(layer)) layer.addTo(map);
-      if (product === "ifs" && ifs && geometry) { renderIFS(); return; }
-      if (product === "hsaf" && hsaf && geometry && passBytes) { renderHSAF(); return; }
+      if (hsaf && geometry && passBytes) { renderHSAF(); return; }
       loadProduct();
     }
     function selectCell(id, code) {
@@ -301,16 +237,6 @@
       municipalityCode = code;
       renderCell();
     }
-    for (const button of buttons) button.addEventListener("click", () => {
-      product = button.dataset.moistureProduct;
-      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-      layer = undefined;
-      activate(active);
-    });
-    slider.addEventListener("input", () => {
-      forecastStep = Number(slider.value);
-      if (active && product === "ifs" && ifs) renderIFS();
-    });
     passes.addEventListener("change", async () => {
       selectedPass = passes.value;
       const seq = ++request;
@@ -318,7 +244,7 @@
       try {
         const chosen = hsaf.overpasses.find((item) => item.id === selectedPass);
         const data = chosen ? await bytes(`data/hsaf/${chosen.path}`) : current;
-        if (seq !== request || !active || product !== "hsaf") return;
+        if (seq !== request || !active) return;
         if (data.length !== hsaf.cell_count * 5 && data !== current) throw new Error("Pārlidojuma datu garums nav derīgs");
         passBytes = data;
         renderHSAF();
@@ -326,10 +252,7 @@
         if (seq === request) label.textContent = `Pārlidojumu neizdevās ielādēt: ${error.message}`;
       }
     });
-    setInterval(() => {
-      if (active && product === "ifs") loadProduct();
-    }, 15 * 60 * 1000);
-    return { activate, selectCell, isAscat: () => product === "ascat" };
+    return { activate, selectCell };
   }
   window.KiriMoisture = { create };
 })();

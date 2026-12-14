@@ -10,22 +10,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/ifs-moisture.yml", ".github/workflows/ascat625.yml", ".github/workflows/lvgmc-forecasts.yml", "README.md", "index.html",
+    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", "README.md", "index.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
     "data/precipitation/forecast.json", "data/precipitation/status.json",
     "data/frost/latest.json", "data/frost/stations.json",
-    "data/ifs/forecast.json", "requirements-ifs.txt", "requirements-ascat.txt",
     "scripts/audit_public.py", "scripts/build_pages.py",
     "scripts/update_snow.py", "scripts/snow_history.py",
     "scripts/update_precipitation.py", "scripts/update_lvgmc.py", "scripts/test_update_precipitation.py",
-    "scripts/update_ifs_moisture.py", "scripts/import_hsaf.py",
-    "scripts/ascat625_common.py", "scripts/update_ascat625.py",
-    "scripts/validate_ascat625.py",
+    "scripts/import_hsaf.py",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
-            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/", "data/ascat625/")
+            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)
 

@@ -85,14 +85,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px
 .frost-history { margin-top: 12px; padding-top: 10px; border-top: 1px solid #dce6df; }
 .frost-history > strong { display: block; font-size: .82rem; }
 .frost-history svg { display: block; width: 100%; height: auto; margin: 4px 0; }
-.moisture-products { display: flex; gap: 5px; margin-bottom: 10px; }
-.moisture-products button { flex: 1; padding: 6px; font-size: .73rem; }
-.moisture-products button[aria-pressed="true"] { background: #e7f3eb; border-color: #3a6950; }
-.moisture-products { flex-wrap: wrap; }
-.moisture-products button:last-child { flex-basis: 100%; }
-#ascatControls label { display: block; margin-top: 9px; font-size: .73rem; font-weight: 650; }
-#ascatControls select { width: 100%; margin-top: 3px; }
-#ascatChart { display: block; width: 100%; height: auto; margin: 6px 0; }
+#moistureControls label[for="moisturePassSelect"] { display: block; margin: 9px 0 3px; font-size: .73rem; font-weight: 650; }
+#moisturePassSelect { width: 100%; padding: 6px; }
 #moisturePassSelect { width: 100%; margin-top: 9px; }
 .moisture-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 7px; margin-top: 10px; font-size: .72rem; }
 .precipitation-controls { margin-top: 12px; padding: 10px; border: 1px solid #bdd6e5; border-radius: 8px; background: #f3f9fc; }

@@ -7,16 +7,15 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=precipitation-1" />
+    <link rel="stylesheet" href="src/styles.css?v=h28-only-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
     <script defer src="src/snow-map.js?v=precipitation-1"></script>
     <script defer src="src/snow-map-webgl.js?v=precipitation-1"></script>
-    <script defer src="src/ascat625.js?v=h122-quality-2"></script>
-    <script defer src="src/moisture.js?v=h122-only-1"></script>
+    <script defer src="src/moisture.js?v=h28-only-1"></script>
     <script defer src="src/precipitation.js?v=1"></script>
-    <script defer src="src/main.js?v=precipitation-1"></script>
+    <script defer src="src/main.js?v=h28-only-1"></script>
   </head>
   <body>
     <main class="app">
@@ -57,15 +56,11 @@
         </div>
         <p id="modelNotice" class="sidebar-note" hidden></p>
         <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
-          <div class="moisture-products" role="group" aria-label="Mitruma produkts">
-            <button type="button" data-moisture-product="ifs" aria-pressed="true">ECMWF IFS</button>
-            <button type="button" data-moisture-product="hsaf" aria-pressed="false">HSAF Soil Moisture</button>
-            <button type="button" data-moisture-product="ascat" aria-pressed="false">HSAF ASCAT 6,25 km</button>
-          </div>
+          <strong>H SAF H28 · virskārtas mitrums</strong>
           <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
           <div id="moistureMeta" class="snow-time-extent"></div>
-          <input id="moistureTimeSlider" type="range" min="0" max="24" value="0" aria-label="IFS prognozes laiks" />
-          <select id="moisturePassSelect" aria-label="H28 pārlidojums" hidden></select>
+          <label for="moisturePassSelect">Pārlidojums</label>
+          <select id="moisturePassSelect" aria-label="H28 pārlidojums"></select>
           <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
           <p id="moistureNote" class="sidebar-note"></p>
           <div class="precipitation-controls">
@@ -79,14 +74,6 @@
             <p id="precipitationWarning" class="sidebar-note" role="status" hidden></p>
             <div id="precipitationLegend" class="moisture-legend" aria-label="Nokrišņu daudzuma krāsas"></div>
             <p class="sidebar-note">Vērtības ir milimetros. Pēc stundas prognozes posma LVĢMC publicē vērtības ik pēc 3 h; garāku periodu summa ir aplēse, pieņemot nemainīgu intensitāti starp šiem laikiem. Slānis nav iesaistīts riska aprēķinā.</p>
-          </div>
-          <div id="ascatControls" hidden>
-            <label for="ascatDate">Datums</label>
-            <select id="ascatDate" aria-label="ASCAT novērojuma datums"></select>
-            <label for="ascatPass">Pārlidojums</label>
-            <select id="ascatPass" aria-label="ASCAT pārlidojums"></select>
-            <div id="ascatLegend" class="moisture-legend"></div>
-            <p id="ascatNote" class="sidebar-note"></p>
           </div>
         </section>
         <section id="snowControls" class="snow-controls" aria-label="Sniega prognozes laiks" hidden>
@@ -141,12 +128,6 @@
             <div id="moistureChartMeta" class="snow-time-extent"></div>
           </div>
           <div id="precipitationCell" class="frost-history" hidden></div>
-        </div>
-        <div id="ascatCell" class="cell-result" hidden>
-          <strong id="ascatCellTitle"></strong>
-          <div id="ascatCellMeta" class="snow-time-extent"></div>
-          <svg id="ascatChart" viewBox="0 0 300 130" role="img" aria-label="ASCAT punkta novērojumi un klimatoloģija"></svg>
-          <div id="ascatChartMeta" class="snow-time-extent"></div>
         </div>
       </aside>
 

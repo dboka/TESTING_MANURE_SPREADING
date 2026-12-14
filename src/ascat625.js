@@ -114,8 +114,13 @@
       const pass = day.passes.find((item) => item.id === passSelect.value);
       timeLabel.textContent = pass ? `${pass.satellite} · ${stamp(Date.parse(pass.start_utc) / 1000)}`
         : `H122 · ${day.date_utc} UTC · dienas pēdējie pārlidojumi`;
-      meta.textContent = `Atjaunots ${index.updated_at_utc.replace("T", " ").replace("Z", " UTC")} · ${selected.size.toLocaleString("lv-LV")} novēroti punkti`;
-      note.textContent = "H122 sākotnējie Fibonacci režģa punkti ar 6,25 km paraugošanas soli (faktiskā telpiskā izšķirtspēja ap 15 km). Magenta apmale: mērījums neatbilst kvalitātes filtram. Tukšs punkts: NoData.";
+      const readings = [...selected.values()].filter((observation) => observation.value !== null);
+      const rejected = readings.filter((observation) => !observation.valid);
+      const snow = rejected.filter((observation) => observation.reason & (16 | 32)).length;
+      const frozen = rejected.filter((observation) => observation.reason & (8 | 64)).length;
+      meta.textContent = `Atjaunots ${index.updated_at_utc.replace("T", " ").replace("Z", " UTC")} · ${selected.size.toLocaleString("lv-LV")} apsekoti punkti · ${readings.length.toLocaleString("lv-LV")} mitruma vērtības: ${(readings.length - rejected.length).toLocaleString("lv-LV")} derīgas, ${rejected.length.toLocaleString("lv-LV")} karogotas`;
+      note.textContent = "H122 sākotnējie Fibonacci režģa punkti ar 6,25 km paraugošanas soli (faktiskā telpiskā izšķirtspēja ap 15 km). Magenta apmale: mērījums neatbilst kvalitātes filtram. Tukšs punkts: NoData." +
+        (rejected.length ? ` Šajā atlasē ${snow} mērījumiem ir sniega, ${frozen} — sasaluma pazīme; pazīmes var pārklāties.` : "");
       modelStatus.textContent = `H122 · ${day.date_utc}`;
       renderSelected(selected);
     }

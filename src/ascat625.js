@@ -157,7 +157,7 @@
         : `H122 · ${day.date_utc} UTC · dienas pēdējie pārlidojumi`;
       meta.textContent = `Atjaunots ${index.updated_at_utc.replace("T", " ").replace("Z", " UTC")} · ${selected.size.toLocaleString("lv-LV")} novēroti punkti`;
       note.textContent = "H122 sākotnējie Fibonacci režģa punkti ar 6,25 km paraugošanas soli (faktiskā telpiskā izšķirtspēja ap 15 km). Magenta apmale: produkta kvalitātes filtrs liedz salīdzinājumu ar klimatoloģiju. Tukšs punkts: NoData." +
-        (climate ? " Klimatoloģija: H129, 2007–2024, ±15 dienas, tikai derīgi novērojumi."
+        (climate ? ` Klimatoloģija: H129, 2007–2024, ±15 dienas, tikai derīgi novērojumi; atjaunota ${index.climatology_updated_at_utc || "nav zināms"}.`
           : climateError ? ` H129 klimatoloģijas kļūda: ${climateError}. H122 novērojumi ir pieejami.`
             : " H129 klimatoloģija vēl nav publicēta; anomāliju un percentiļu kartes nav pieejamas.");
       modelStatus.textContent = `H122 · ${day.date_utc}`;

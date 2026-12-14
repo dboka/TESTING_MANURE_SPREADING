@@ -96,7 +96,7 @@ def compile_complete() -> bool:
         "encoding": "little-endian uint16; day-major, point-major; mean, median, P10, P25, P75, P90 in 0.1 percentage point; count integer; 65535 NoData",
         "points": locations, "source_files": source_files,
         "published_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")})
-    update_index()
+    update_index(False)
     print(f"Published complete H129 2007–2024 climatology for {len(locations)} native points", flush=True)
     return True
 

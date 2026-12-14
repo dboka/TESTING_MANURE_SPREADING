@@ -200,7 +200,7 @@ def process_day(day: str, items: list[tuple], scratch: Path, workers: int) -> bo
     return True
 
 
-def update_index() -> None:
+def update_index(observation_updated: bool = True) -> None:
     entries = []
     for path in sorted((OUTPUT / "days").glob("*.json.gz")):
         day = read_archive(path)
@@ -213,12 +213,19 @@ def update_index() -> None:
                                    for entry in day["passes"]]})
     if not entries:
         return
+    previous_path = OUTPUT / "index.json"
+    previous = json.loads(previous_path.read_text(encoding="utf-8")) if previous_path.exists() else {}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    climate_meta = OUTPUT / "climatology.json"
+    climate_updated = (json.loads(climate_meta.read_text(encoding="utf-8"))["published_at_utc"]
+                       if climate_meta.exists() else None)
     save_json(OUTPUT / "index.json", {"version": 1, "product": "H122", "unit": "percent saturation",
               "sampling_km": 6.25, "approximate_resolution_km": 15,
               "grid": "native Fibonacci location_id", "daily_method": "UTC mean of quality-filtered unique observations",
               "first_date": entries[0]["date"], "latest_date": entries[-1]["date"],
-              "updated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-              "days": entries, "climatology_available": (OUTPUT / "climatology.bin.gz").exists()})
+              "updated_at_utc": now if observation_updated else previous.get("updated_at_utc", now),
+              "days": entries, "climatology_available": (OUTPUT / "climatology.bin.gz").exists(),
+              "climatology_updated_at_utc": climate_updated})
 
 
 def main() -> None:

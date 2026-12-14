@@ -147,7 +147,7 @@ def publish(db: sqlite3.Connection, state: Path) -> None:
         "encoding": "little-endian uint16; day-major, point-major; mean, median, P10, P25, P75, P90 in 0.1 percentage point; count integer; 65535 NoData",
         "points": [row[0] for row in points], "source_files": db.execute("SELECT count(*) FROM files").fetchone()[0],
         "published_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")})
-    update_index()
+    update_index(False)
     print(f"Published H129 climatology for {len(points)} native points and 366 calendar days", flush=True)
 
 

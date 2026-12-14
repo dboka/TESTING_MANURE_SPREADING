@@ -1,11 +1,10 @@
-"""Validate published ASCAT archives and optional complete H129 climatology."""
+"""Validate published H122 ASCAT native-point observations."""
 
 from __future__ import annotations
 
 import gzip
 import json
 import math
-import struct
 from collections import defaultdict
 from pathlib import Path
 
@@ -17,7 +16,8 @@ def main() -> None:
     index = json.loads((base / "index.json").read_text(encoding="utf-8"))
     grid = json.loads((base / "points.json").read_text(encoding="utf-8"))
     points = {row[0]: row[1:] for row in grid["points"]}
-    assert index["product"] == "H122" and index["unit"] == "percent saturation"
+    assert index["product"] == "H122" and grid["product"] == "H122"
+    assert index["unit"] == "percent saturation"
     assert index["first_date"] == "2026-12-03"
     assert len(points) == len(grid["points"])
     assert index["latest_date"] == index["days"][-1]["date"]
@@ -44,18 +44,6 @@ def main() -> None:
             expected = sum(samples.values()) / len(samples)
             assert math.isclose(encoded[location], expected, abs_tol=0.0051)
     print(f"H122 validated: {len(index['days'])} days, {len(points)} native points, {observed} observations")
-    if not index["climatology_available"]:
-        assert not (base / "climatology.bin.gz").exists()
-        print("H129 complete climatology is not yet published")
-        return
-    metadata = json.loads((base / "climatology.json").read_text(encoding="utf-8"))
-    with gzip.open(base / "climatology.bin.gz", "rb") as source:
-        binary = source.read()
-    assert metadata["product"] == "H129" and metadata["days"] == 366
-    assert metadata["years"] == [2007, 2024] and metadata["window_days"] == 31
-    assert len(binary) == 366 * len(metadata["points"]) * 7 * 2
-    assert len(metadata["points"]) == len(set(metadata["points"]))
-    print(f"H129 validated: 366 calendar days, {len(metadata['points'])} native points")
 
 
 if __name__ == "__main__":

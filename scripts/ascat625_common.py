@@ -1,10 +1,10 @@
-"""Shared, product-identical H122/H129 ASCAT 6.25 km selection and statistics."""
+"""H122 ASCAT 6.25 km native-point selection and quality checks."""
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +21,7 @@ FIELDS = ("location_id", "latitude", "longitude", "time", "surface_soil_moisture
           "processing_flag", "surface_flag", "snow_cover_probability",
           "frozen_soil_probability", "subsurface_scattering_probability",
           "surface_soil_moisture_sensitivity")
-PRODUCTS = {"H122", "H129"}
+PRODUCTS = {"H122"}
 
 
 def quality_mask(ssm: np.ndarray, processing: np.ndarray, surface: np.ndarray,
@@ -30,7 +30,7 @@ def quality_mask(ssm: np.ndarray, processing: np.ndarray, surface: np.ndarray,
     """Apply one conservative policy to both products, on decoded physical units.
 
     Missing probabilities are rejected. Surface flag bits 0/1/2 mean water,
-    frozen soil and snow. Both H122 and H129 expose the same fields and units.
+    frozen soil and snow.
     """
     return (np.isfinite(ssm) & (ssm >= 0) & (ssm <= 100) &
             np.isfinite(processing) & (processing == 0) &
@@ -112,45 +112,3 @@ def daily_means(rows: list[tuple]) -> dict[tuple[int, str], float]:
         day = datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat()
         samples[(location, day)][timestamp] = value  # deduplicate swath overlap
     return {key: float(np.mean(list(times.values()))) for key, times in samples.items()}
-
-
-def calendar_index(day: str) -> int:
-    """Map every year to leap-year month/day, retaining 29 February."""
-    return (date(2000, int(day[5:7]), int(day[8:10])) - date(2000, 1, 1)).days
-
-
-def climatology(daily: dict[tuple[int, str], float], locations: list[int]) -> np.ndarray:
-    """366 × N × 7: mean, median, P10, P25, P75, P90, daily count.
-
-    Each sample is a daily mean; the ±15-day window wraps at year boundaries.
-    Only original 2007–2024 observations are accepted. Missing values are NaN.
-    """
-    buckets = defaultdict(list)
-    for (location, day), value in daily.items():
-        if 2007 <= int(day[:4]) <= 2024 and np.isfinite(value) and 0 <= value <= 100:
-            buckets[location].append((calendar_index(day), value))
-    output = np.full((366, len(locations), 7), np.nan, dtype=np.float32)
-    for point, location in enumerate(locations):
-        observed = buckets.get(location, [])
-        if not observed:
-            continue
-        days = np.asarray([item[0] for item in observed], dtype=np.int16)
-        values = np.asarray([item[1] for item in observed], dtype=np.float32)
-        for target in range(366):
-            distance = np.abs(days - target)
-            window = values[np.minimum(distance, 366 - distance) <= 15]
-            if not len(window):
-                continue
-            output[target, point, :6] = [float(np.mean(window)), float(np.median(window)),
-                *np.percentile(window, [10, 25, 75, 90]).tolist()]
-            output[target, point, 6] = len(window)
-    return output
-
-
-def encode_climatology(values: np.ndarray) -> bytes:
-    """Little-endian uint16; percentiles in tenths of a percentage point."""
-    encoded = np.full(values.shape, 65535, dtype="<u2")
-    finite = np.isfinite(values)
-    encoded[:, :, :6][finite[:, :, :6]] = np.rint(values[:, :, :6][finite[:, :, :6]] * 10).astype("<u2")
-    encoded[:, :, 6][finite[:, :, 6]] = values[:, :, 6][finite[:, :, 6]].astype("<u2")
-    return encoded.tobytes(order="C")

@@ -3,8 +3,6 @@ name: Publish KIRI testing map
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "data/ascat625/h129_months/**"
   workflow_dispatch:
   workflow_run:
     workflows: ["Update IFS soil moisture", "Update H122 ASCAT soil moisture"]

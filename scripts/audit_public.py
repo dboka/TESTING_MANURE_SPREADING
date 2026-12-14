@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/ifs-moisture.yml", ".github/workflows/ascat625.yml", ".github/workflows/h129-climatology.yml", "README.md", "index.html",
+    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/ifs-moisture.yml", ".github/workflows/ascat625.yml", "README.md", "index.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
@@ -20,9 +20,7 @@ EXACT = {
     "scripts/update_snow.py", "scripts/snow_history.py",
     "scripts/update_ifs_moisture.py", "scripts/import_hsaf.py",
     "scripts/ascat625_common.py", "scripts/update_ascat625.py",
-    "scripts/build_ascat625_climatology.py",
     "scripts/validate_ascat625.py",
-    "scripts/update_h129_month.py",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
             "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/", "data/ascat625/")

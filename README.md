@@ -35,7 +35,9 @@ The **same conservative quality predicate** is used for H122 and H129: decoded m
 
 `scripts/build_ascat625_climatology.py` reads the **H129** FTP archive for Metop-A/B/C from 2007 through 2024. It keeps an untracked SQLite checkpoint of processed filenames and quality-filtered point observations on a persistent disk, so an interrupted download can resume. All months must be complete before it publishes `climatology.bin.gz` and `climatology.json`; partial history is never labeled climatology. For each native point, it first computes one daily mean, then for every calendar day calculates the mean, median, P10, P25, P75, P90 and number of valid daily observations in a circular ±15 calendar-day window over all 2007–2024 years. Leap day has its own calendar position. Statistics are stored as compact little-endian 16-bit integers at 0.1 percentage-point precision, with 65535 for NoData; the count is unscaled. The browser requires at least 20 valid daily observations for climate map classes. P10–P90 and P25–P75 chart bands and the mean line appear only when this complete binary is available.
 
-The FTP archive is a large collection of **global hourly NetCDF files**, so a full 18-year ingestion is a substantial one-time transfer. The browser explicitly disables climate layers until the complete derived climatology is published; no proxy series, random fill, or partially computed statistics are shown. Resume a local ingestion with a persistent state path on a disk with ample space, for example:
+The FTP archive is a large collection of **global hourly NetCDF files**, so a full 18-year ingestion is a substantial one-time transfer. The browser explicitly disables climate layers until the complete derived climatology is published; no proxy series, random fill, or partially computed statistics are shown. `.github/workflows/h129-climatology.yml` runs twice per hour, processing the next missing historical month with `scripts/update_h129_month.py`. It commits only compact, quality-filtered daily means under `data/ascat625/h129_months/`; these intermediate checkpoints are excluded from the Pages artifact. Once all 216 months are present, that same script compiles and publishes the 366-day native-grid climatology. A failed month can be retried on the next run without publishing an incomplete climate layer. The workflow uses the same H SAF secrets as the hourly H122 workflow.
+
+For a local, resumable full-archive build, use a persistent state path on a disk with ample space:
 
 ```powershell
 pip install -r requirements-ascat.txt
@@ -44,7 +46,7 @@ $env:HSAF_PASSWORD = '<registered H SAF password>'
 python scripts/build_ascat625_climatology.py --state D:\kiri_h129.sqlite --scratch D:\ --workers 6
 ```
 
-The hourly `.github/workflows/ascat625.yml` requires repository secrets `HSAF_USER` and `HSAF_PASSWORD`. It checks H122 FTP every hour, atomically checkpoints each UTC day, archives real passes, and commits only derived changes. A failed transfer leaves previously published days and climatology unchanged. The Pages workflow deploys a successful update. Source NetCDF files, the H129 SQLite checkpoint and FTP credentials must stay outside the repository. H129 is a one-time historical build; the hourly workflow does not repeat it.
+The hourly `.github/workflows/ascat625.yml` requires repository secrets `HSAF_USER` and `HSAF_PASSWORD`. It checks H122 FTP every hour, atomically checkpoints each UTC day, archives real passes, and commits only derived changes. A failed transfer leaves previously published days and climatology unchanged. The Pages workflow deploys a successful update. Source NetCDF files, the H129 SQLite checkpoint and FTP credentials must stay outside the repository. H129 is a one-time historical build distributed across scheduled monthly checkpoints; the H122 hourly workflow does not repeat it.
 
 ## Data integrity and verification
 

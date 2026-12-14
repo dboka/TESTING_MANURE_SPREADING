@@ -57,7 +57,8 @@ def main() -> None:
             raise RuntimeError(f"Missing public directory: {source}")
         if any(path.is_symlink() for path in source.rglob("*")):
             raise RuntimeError(f"Linked file in public directory: {source}")
-        shutil.copytree(source, OUTPUT / relative)
+        shutil.copytree(source, OUTPUT / relative,
+                        ignore=shutil.ignore_patterns("h129_months") if relative == "data/ascat625" else None)
     for source in (ROOT / "data/frost/history").glob("*.json"):
         if not source.stem.isdigit():
             raise RuntimeError(f"Unexpected frost history file: {source.name}")

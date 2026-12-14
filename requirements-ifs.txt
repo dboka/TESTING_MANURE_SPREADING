@@ -1,0 +1,4 @@
+ecmwf-opendata==0.3.35
+eccodes>=2.44,<3
+numpy>=2,<3
+pyproj>=3.7,<4

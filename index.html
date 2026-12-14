@@ -7,13 +7,14 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=risk-history-1" />
+    <link rel="stylesheet" href="src/styles.css?v=moisture-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
-    <script defer src="src/snow-map.js?v=grid-canvas-1"></script>
-    <script defer src="src/snow-map-webgl.js?v=grid-webgl-3"></script>
-    <script defer src="src/main.js?v=risk-history-3"></script>
+    <script defer src="src/snow-map.js?v=moisture-1"></script>
+    <script defer src="src/snow-map-webgl.js?v=moisture-1"></script>
+    <script defer src="src/moisture.js?v=moisture-1"></script>
+    <script defer src="src/main.js?v=moisture-1"></script>
   </head>
   <body>
     <main class="app">
@@ -53,6 +54,18 @@
           <button type="button" class="model-button" data-model="frost"><span>Sasalums</span><small id="frostStatus">Vēl nav novērtēts</small></button>
         </div>
         <p id="modelNotice" class="sidebar-note" hidden></p>
+        <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
+          <div class="moisture-products" role="group" aria-label="Mitruma produkts">
+            <button type="button" data-moisture-product="ifs" aria-pressed="true">ECMWF IFS</button>
+            <button type="button" data-moisture-product="hsaf" aria-pressed="false">HSAF Soil Moisture</button>
+          </div>
+          <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
+          <div id="moistureMeta" class="snow-time-extent"></div>
+          <input id="moistureTimeSlider" type="range" min="0" max="24" value="0" aria-label="IFS prognozes laiks" />
+          <select id="moisturePassSelect" aria-label="H28 pārlidojums" hidden></select>
+          <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
+          <p id="moistureNote" class="sidebar-note"></p>
+        </section>
         <section id="snowControls" class="snow-controls" aria-label="Sniega prognozes laiks" hidden>
           <strong id="snowTimeLabel">Ielādē sniega segas prognozi…</strong>
           <input id="snowTimeSlider" type="range" min="0" max="0" value="0" aria-label="Prognozes stunda" />
@@ -97,6 +110,12 @@
             <strong>Temperatūras gaita kopš 1. septembra</strong>
             <svg id="frostChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas interpolētās augsnes temperatūras vēsture"></svg>
             <div id="frostChartMeta"></div>
+          </div>
+          <div id="moistureCell" class="frost-history" hidden>
+            <strong id="moistureCellTitle"></strong>
+            <div id="moistureCellDetails" class="snow-time-extent"></div>
+            <svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg>
+            <div id="moistureChartMeta" class="snow-time-extent"></div>
           </div>
         </div>
       </aside>

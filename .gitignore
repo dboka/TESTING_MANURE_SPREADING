@@ -10,5 +10,7 @@ data/snow/history/
 *.csv
 *.parquet
 *.db
+*.grib2
+*.grib
 HTDRY*
 TPT15*

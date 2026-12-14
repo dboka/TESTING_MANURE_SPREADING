@@ -7,6 +7,8 @@
     "rgba(217,237,219,.78)", "rgba(145,158,158,.72)"];
   const frostColors = [null, "rgba(41,69,143,.84)", "rgba(99,176,217,.82)",
     "rgba(240,232,179,.76)", "rgba(240,184,105,.74)"];
+  const moistureColors = [null, "rgba(232,222,170,.82)", "rgba(153,205,177,.82)",
+    "rgba(69,155,166,.84)", "rgba(34,88,154,.88)", "rgba(219,61,97,.95)"];
 
   function colorBin(tenths) {
     if (!Number.isFinite(tenths) || tenths <= 0) return 0;
@@ -70,7 +72,7 @@
         const right = (origin.x + size.x) / scale - halfWorld;
         const top = halfWorld - origin.y / scale;
         const bottom = halfWorld - (origin.y + size.y) / scale;
-        const paths = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+        const paths = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
         const riskBins = this.options.mode === "risk" && !this.options.cellBins
           ? this.points.map((point) => window.KiriRisk.evaluatePoint(point[2], this.options.forecast,
             this.options.config, this.hourIndex).bin) : null;
@@ -95,9 +97,10 @@
           path.closePath();
           visible++;
         }
-        for (let bin = 1; bin <= 4; bin++) {
+        for (let bin = 1; bin <= (this.options.mode === "moisture" ? 5 : 4); bin++) {
           context.fillStyle = this.options.mode === "risk" ? riskColors[bin]
-            : this.options.mode === "frost" ? frostColors[bin] : colors[bin];
+            : this.options.mode === "frost" ? frostColors[bin]
+              : this.options.mode === "moisture" ? moistureColors[bin] : colors[bin];
           context.fill(paths[bin]);
           if (map.getZoom() >= 10) {
             context.lineWidth = 0.5;

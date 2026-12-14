@@ -69,6 +69,7 @@ const modelStatuses = {
   snow: document.querySelector("#snowStatus"),
   frost: document.querySelector("#frostStatus"),
 };
+const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture);
 const toggleLandcover = document.querySelector("#toggleLandcover");
 const toggleWater = document.querySelector("#toggleWater");
 const snowControls = document.querySelector("#snowControls");
@@ -307,6 +308,7 @@ function clearSelection() {
   selectedCellLayer = undefined;
   selectedCellFeature = undefined;
   selectedCellContext = undefined;
+  moisture.selectCell(null);
   snowDisplayedHour = undefined;
   selectedMunicipality = undefined;
   clearHover();
@@ -314,7 +316,9 @@ function clearSelection() {
   infoPanel.hidden = true;
   cellResult.hidden = true;
   frostHistoryPanel.hidden = true;
-  modelStatuses.moisture.textContent = "Vēl nav novērtēts";
+  if (viewMode !== "why" || activeModel !== "moisture") {
+    modelStatuses.moisture.textContent = "Vēl nav novērtēts";
+  }
   modelStatuses.snow.textContent = selectedArchive?.reconstructed
     ? "Nav saglabātas prognozes" : snowForecast ? "Izvēlieties šūnu" : "Nav datu";
   modelStatuses.frost.textContent = frostLatest ? "Izvēlieties šūnu" : "Nav datu";
@@ -326,6 +330,7 @@ function selectCell(feature) {
   selectedMunicipality = municipalityByCode?.get(String(feature.properties.municipality_code));
   if (!selectedMunicipality) throw new Error("Šūnas pašvaldība nav atrasta");
   selectedCellFeature = feature;
+  moisture.selectCell(feature.properties.grid_id, feature.properties.municipality_code);
   selectedCellContext = undefined;
   frostHistoryPanel.hidden = true;
   snowDisplayedHour = new Date().toISOString().slice(0, 13);
@@ -401,6 +406,7 @@ function renderSelectedCell() {
     resultMeta.textContent = `${time}Prognozes vecums ${age.toLocaleString("lv-LV", { maximumFractionDigits: 1 })} h · Sniega punkts ${(match[1] / 1000).toLocaleString("lv-LV", { maximumFractionDigits: 1 })} km attālumā${frostMeta}.`;
   }
   for (const [model, element] of Object.entries(modelStatuses)) {
+    if (model === "moisture" && viewMode === "why" && activeModel === "moisture") continue;
     const item = result.models[model];
     element.textContent = item.data_time_utc
       ? `${item.label} · ${KiriSnow.timeLabel(item.data_time_utc)}` : item.label;
@@ -1044,10 +1050,9 @@ function syncView() {
   const futureHour = snowHourIndex >= 0 && snowForecast?.hours?.[snowHourIndex] &&
     Date.parse(snowForecast.hours[snowHourIndex]) > Math.floor(evaluationNow().getTime() / 3600000) * 3600000;
   modelNotice.hidden = viewMode !== "why" || activeModel === "snow" ||
+    activeModel === "moisture" ||
     (activeModel === "frost" && !!frostLatest && !futureHour);
-  modelNotice.textContent = activeModel === "moisture"
-    ? "Mitruma modelis vēl nav novērtēts. Telpisks slānis nav pieejams."
-    : frostLatest ? "Izvēlētajai nākotnes stundai sasaluma prognozes nav; kartē redzams pēdējais mērījums."
+  modelNotice.textContent = frostLatest ? "Izvēlētajai nākotnes stundai sasaluma prognozes nav; kartē redzams pēdējais mērījums."
       : "Sasaluma mērījumi nav pieejami.";
   if (selectedArchive?.reconstructed && activeModel === "snow") {
     modelNotice.hidden = viewMode !== "why";
@@ -1071,6 +1076,7 @@ function syncView() {
   frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost" || !selectedCellFeature;
   if (!frostHistoryPanel.hidden) renderFrostHistory();
   showForecastLayer();
+  moisture.activate(viewMode === "why" && activeModel === "moisture");
 }
 
 function advanceExistingSnowHour() {

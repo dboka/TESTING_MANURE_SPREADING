@@ -15,7 +15,7 @@ concurrency:
 jobs:
   next-month:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 180
     env:
       HSAF_USER: ${{ secrets.HSAF_USER }}
       HSAF_PASSWORD: ${{ secrets.HSAF_PASSWORD }}

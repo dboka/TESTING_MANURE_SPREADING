@@ -115,7 +115,10 @@ def main() -> None:
     month = args.month or next((item for item in MONTHS
                                 if not (MONTHLY / f"{item}.json.gz").exists()), None)
     if month is None:
-        compile_complete()
+        if (OUTPUT / "climatology.bin.gz").exists() and (OUTPUT / "climatology.json").exists():
+            print("H129 complete climatology already published", flush=True)
+        else:
+            compile_complete()
         return
     with tempfile.TemporaryDirectory(prefix="kiri_h129_month_") as temporary:
         root = Path(temporary)

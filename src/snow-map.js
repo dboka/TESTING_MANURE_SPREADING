@@ -9,6 +9,8 @@
     "rgba(240,232,179,.76)", "rgba(240,184,105,.74)"];
   const moistureColors = [null, "rgba(232,222,170,.82)", "rgba(153,205,177,.82)",
     "rgba(69,155,166,.84)", "rgba(34,88,154,.88)", "rgba(219,61,97,.95)"];
+  const precipitationColors = [null, "rgba(191,224,241,.78)", "rgba(103,178,217,.82)",
+    "rgba(49,119,189,.86)", "rgba(30,65,136,.9)"];
 
   function colorBin(tenths) {
     if (!Number.isFinite(tenths) || tenths <= 0) return 0;
@@ -29,7 +31,7 @@
       },
       onAdd(map) {
         this.map = map;
-        this.canvas = L.DomUtil.create("canvas", "snow-canvas", map.getPane("snowPane"));
+        this.canvas = L.DomUtil.create("canvas", "snow-canvas", map.getPane(this.options.pane || "snowPane"));
         map.on("moveend zoomend resize", this.redraw, this);
         this.redraw();
       },
@@ -100,7 +102,8 @@
         for (let bin = 1; bin <= (this.options.mode === "moisture" ? 5 : 4); bin++) {
           context.fillStyle = this.options.mode === "risk" ? riskColors[bin]
             : this.options.mode === "frost" ? frostColors[bin]
-              : this.options.mode === "moisture" ? moistureColors[bin] : colors[bin];
+              : this.options.mode === "moisture" ? moistureColors[bin]
+                : this.options.mode === "precipitation" ? precipitationColors[bin] : colors[bin];
           context.fill(paths[bin]);
           if (map.getZoom() >= 10) {
             context.lineWidth = 0.5;

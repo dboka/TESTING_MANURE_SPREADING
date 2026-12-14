@@ -72,6 +72,7 @@ const modelStatuses = {
 const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture,
   (hasKiriCell) => { if (hasKiriCell && selectedCellFeature) selectCell(selectedCellFeature);
     else infoPanel.hidden = true; });
+const precipitation = KiriPrecipitation.create(map, KiriSnowMap.createLayer);
 const toggleLandcover = document.querySelector("#toggleLandcover");
 const toggleWater = document.querySelector("#toggleWater");
 const snowControls = document.querySelector("#snowControls");
@@ -311,6 +312,7 @@ function clearSelection() {
   selectedCellFeature = undefined;
   selectedCellContext = undefined;
   moisture.selectCell(null);
+  precipitation.selectCell(null);
   snowDisplayedHour = undefined;
   selectedMunicipality = undefined;
   clearHover();
@@ -328,6 +330,7 @@ function clearSelection() {
 }
 
 function selectCell(feature) {
+  precipitation.selectCell(feature.properties.grid_id);
   if (viewMode === "why" && activeModel === "moisture" && moisture.isAscat()) return;
   const sequence = ++snowSequence;
   selectedMunicipality = municipalityByCode?.get(String(feature.properties.municipality_code));
@@ -1080,6 +1083,7 @@ function syncView() {
   if (!frostHistoryPanel.hidden) renderFrostHistory();
   showForecastLayer();
   moisture.activate(viewMode === "why" && activeModel === "moisture");
+  precipitation.activate(viewMode === "why" && activeModel === "moisture" && !selectedArchive);
 }
 
 function advanceExistingSnowHour() {

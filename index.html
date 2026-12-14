@@ -7,15 +7,16 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=h122-only-1" />
+    <link rel="stylesheet" href="src/styles.css?v=precipitation-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
-    <script defer src="src/snow-map.js?v=moisture-1"></script>
-    <script defer src="src/snow-map-webgl.js?v=moisture-1"></script>
+    <script defer src="src/snow-map.js?v=precipitation-1"></script>
+    <script defer src="src/snow-map-webgl.js?v=precipitation-1"></script>
     <script defer src="src/ascat625.js?v=h122-quality-2"></script>
     <script defer src="src/moisture.js?v=h122-only-1"></script>
-    <script defer src="src/main.js?v=h122-only-1"></script>
+    <script defer src="src/precipitation.js?v=1"></script>
+    <script defer src="src/main.js?v=precipitation-1"></script>
   </head>
   <body>
     <main class="app">
@@ -67,6 +68,18 @@
           <select id="moisturePassSelect" aria-label="H28 pārlidojums" hidden></select>
           <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
           <p id="moistureNote" class="sidebar-note"></p>
+          <div class="precipitation-controls">
+            <label><input id="precipitationToggle" type="checkbox" /> Rādīt LVĢMC nokrišņu prognozi</label>
+            <label for="precipitationPeriod">Prognozes periods</label>
+            <select id="precipitationPeriod" aria-label="Nokrišņu prognozes periods">
+              <option value="24">Nākamās 24 h</option><option value="48">Nākamās 48 h</option>
+              <option value="72">Nākamās 72 h</option><option value="120">Nākamās 120 h</option>
+            </select>
+            <p id="precipitationMeta" class="snow-time-extent">Ieslēdz slāni, lai ielādētu prognozi.</p>
+            <p id="precipitationWarning" class="sidebar-note" role="status" hidden></p>
+            <div id="precipitationLegend" class="moisture-legend" aria-label="Nokrišņu daudzuma krāsas"></div>
+            <p class="sidebar-note">Vērtības ir milimetros. Pēc stundas prognozes posma LVĢMC publicē vērtības ik pēc 3 h; garāku periodu summa ir aplēse, pieņemot nemainīgu intensitāti starp šiem laikiem. Slānis nav iesaistīts riska aprēķinā.</p>
+          </div>
           <div id="ascatControls" hidden>
             <label for="ascatDate">Datums</label>
             <select id="ascatDate" aria-label="ASCAT novērojuma datums"></select>
@@ -127,6 +140,7 @@
             <svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg>
             <div id="moistureChartMeta" class="snow-time-extent"></div>
           </div>
+          <div id="precipitationCell" class="frost-history" hidden></div>
         </div>
         <div id="ascatCell" class="cell-result" hidden>
           <strong id="ascatCellTitle"></strong>

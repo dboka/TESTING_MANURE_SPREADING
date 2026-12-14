@@ -32,6 +32,13 @@
       uniform float u_mode;
       void main() {
         if (v_bin < 0.5) discard;
+        if (u_mode > 3.5) {
+          if (v_bin < 1.5) gl_FragColor = vec4(0.75, 0.88, 0.95, 0.78);
+          else if (v_bin < 2.5) gl_FragColor = vec4(0.40, 0.70, 0.85, 0.82);
+          else if (v_bin < 3.5) gl_FragColor = vec4(0.19, 0.47, 0.74, 0.86);
+          else gl_FragColor = vec4(0.12, 0.25, 0.53, 0.90);
+          return;
+        }
         if (u_mode > 2.5) {
           if (v_bin < 1.5) gl_FragColor = vec4(0.91, 0.87, 0.67, 0.82);
           else if (v_bin < 2.5) gl_FragColor = vec4(0.60, 0.80, 0.69, 0.82);
@@ -84,7 +91,7 @@
       },
       onAdd(map) {
         this.map = map;
-        this.canvas = L.DomUtil.create("canvas", "snow-canvas", map.getPane("snowPane"));
+        this.canvas = L.DomUtil.create("canvas", "snow-canvas", map.getPane(this.options.pane || "snowPane"));
         try {
           this.gl = this.canvas.getContext("webgl", {
             alpha: true, antialias: false, premultipliedAlpha: false,
@@ -212,7 +219,7 @@
         gl.useProgram(this.program);
         gl.uniform4f(this.viewLocation, left, bottom, right, top);
         gl.uniform1f(this.modeLocation, this.mode === "risk" ? 1 : this.mode === "frost" ? 2
-          : this.mode === "moisture" ? 3 : 0);
+          : this.mode === "moisture" ? 3 : this.mode === "precipitation" ? 4 : 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.positionBuffer);
         gl.enableVertexAttribArray(this.positionLocation);
         gl.vertexAttribPointer(this.positionLocation, 2, gl.FLOAT, false, 0, 0);

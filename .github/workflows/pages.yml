@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Update IFS soil moisture", "Update H122 ASCAT soil moisture"]
+    workflows: ["Update IFS soil moisture", "Update H122 ASCAT soil moisture", "Update LVGMC forecasts"]
     types: [completed]
 
 permissions:

@@ -38,8 +38,13 @@ def write_json(path: Path, payload):
     temporary.replace(path)
 
 
-def download_csv() -> tuple[Path, str | None]:
-    response = requests.get(SOURCE_URL, timeout=90)
+def download_csv() -> tuple[Path | None, str | None]:
+    previous = OUTPUT / "forecast.json"
+    last_modified = json.loads(previous.read_text(encoding="utf-8")).get("source_last_modified") if previous.exists() else None
+    headers = {"If-Modified-Since": last_modified} if last_modified else {}
+    response = requests.get(SOURCE_URL, headers=headers, timeout=90)
+    if response.status_code == 304:
+        return None, last_modified
     response.raise_for_status()
     if not response.content.startswith(b"\xef\xbb\xbfLat,Lon,Value,Param,Datetime"):
         raise ValueError("LVĢMC CSV header is unexpected; existing data was kept")
@@ -58,7 +63,7 @@ def load_hourly_csv(path: Path):
     if frame[["Lat", "Lon", "Param", "Datetime"]].isna().any().any() or \
        not np.isfinite(frame[["Lat", "Lon"]].to_numpy(dtype=float)).all() or \
        not np.isfinite(frame.Value.dropna().to_numpy(dtype=float)).all() or \
-       (frame.Value.dropna() < 0).any() or frame.Value.isna().mean() > 0.01:
+       (frame.Value.dropna() < -1).any() or frame.Value.isna().mean() > 0.01:
         raise ValueError("Missing or invalid forecast values")
     if not frame.Lat.between(-90, 90).all() or not frame.Lon.between(-180, 180).all():
         raise ValueError("Forecast coordinates are outside valid latitude/longitude ranges")
@@ -78,7 +83,10 @@ def load_hourly_csv(path: Path):
         hourly.append(candidate)
     if len(hourly) < 12:
         raise ValueError("Too few consecutive hourly forecast values")
-    frame = frame[frame.Datetime.isin(hourly)]
+    frame = frame[frame.Datetime.isin(hourly)].copy()
+    # LVĢMC occasionally emits a small negative depth near zero. Preserve it
+    # in the raw history, but render the physically meaningful 0 cm on the map.
+    frame.loc[frame.Value < 0, "Value"] = 0
     matrix = frame.pivot(index=["Lat", "Lon"], columns="Datetime", values="Value").reindex(columns=hourly)
     point_coords = np.asarray(matrix.index.tolist(), dtype=float)
     values = matrix.to_numpy(dtype=float)
@@ -154,6 +162,9 @@ def main():
         )
     else:
         source, last_modified = download_csv()
+        if source is None:
+            print("Snow source unchanged", flush=True)
+            return
     try:
         history_frame, point_coords, values, hours = load_hourly_csv(source)
         source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()

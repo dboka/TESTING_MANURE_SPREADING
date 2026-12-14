@@ -16,6 +16,8 @@ FILES = (
     "data/risk_history/index.json",
     "data/snow/config.json",
     "data/snow/forecast.json",
+    "data/precipitation/forecast.json",
+    "data/precipitation/status.json",
     "data/frost/latest.json",
     "data/frost/stations.json",
     "data/ifs/forecast.json",

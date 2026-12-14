@@ -7,14 +7,14 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=h28-only-1" />
+    <link rel="stylesheet" href="src/styles.css?v=h28-toggle-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
     <script defer src="src/snow-map.js?v=precipitation-1"></script>
     <script defer src="src/snow-map-webgl.js?v=precipitation-1"></script>
-    <script defer src="src/moisture.js?v=h28-only-1"></script>
-    <script defer src="src/precipitation.js?v=1"></script>
+    <script defer src="src/moisture.js?v=h28-toggle-1"></script>
+    <script defer src="src/precipitation.js?v=h28-toggle-1"></script>
     <script defer src="src/main.js?v=h28-only-1"></script>
   </head>
   <body>
@@ -57,6 +57,7 @@
         <p id="modelNotice" class="sidebar-note" hidden></p>
         <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
           <strong>H SAF H28 · virskārtas mitrums</strong>
+          <label class="moisture-toggle"><input id="moistureToggle" type="checkbox" checked /> Rādīt H SAF H28 kartē</label>
           <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
           <div id="moistureMeta" class="snow-time-extent"></div>
           <label for="moisturePassSelect">Pārlidojums</label>

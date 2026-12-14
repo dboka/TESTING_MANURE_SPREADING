@@ -103,6 +103,13 @@
         : `Nokrišņi šūnā ${selectedId}: ${number.format(value / 10)} mm nākamajās ${period.value} h no norādītā perioda sākuma.`;
     }
     toggle.addEventListener("change", () => {
+      if (toggle.checked) {
+        const hsaf = document.querySelector("#moistureToggle");
+        if (hsaf.checked) {
+          hsaf.checked = false;
+          hsaf.dispatchEvent(new Event("change"));
+        }
+      }
       if (toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60_000)) refresh();
       if (layer) {
         if (active && toggle.checked) layer.addTo(map);

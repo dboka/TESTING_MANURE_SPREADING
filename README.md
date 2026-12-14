@@ -8,6 +8,8 @@ Avots: [H SAF H28 ASCAT surface soil moisture](https://user.eumetsat.int/catalog
 
 Noklusējuma kartē redzams katras šūnas jaunākais novērojums no pēdējām 72 stundām, kā arī izvēlētās šūnas iepriekšējais pārlidojums. Var izvēlēties saglabātu pārlidojumu un apskatīt H28 vēsturi. Vērtības ir **relatīvais augsnes piesātinājums procentos**. Karte rāda kvalitātes karodziņu, zemes seguma klasi, satelītu un novērojuma laiku. H28 vērtībām netiek lietota cita produkta SWI010 klimatoloģija.
 
+Mitruma sadaļas slēdzis **Rādīt H SAF H28 kartē** ļauj paslēpt satelīta slāni. Ieslēdzot nokrišņu prognozi, H28 slānis tiek izslēgts; ieslēdzot H28, nokrišņu slānis tiek izslēgts. Tādējādi kartē redzams izvēlētais datu slānis.
+
 ## LVĢMC nokrišņu prognoze
 
 Mitruma sadaļā var ieslēgt atsevišķu [LVĢMC “Nokrišņi, 1 st.”](https://dati.gov.lv/dati/dataset/telpiskas-meteorologiskas-prognozes/resource/26130597-5c83-4e9c-a75a-ef448ea1e9fe) slāni. Izvēle rāda 24, 48, 72 vai 120 stundu kumulatīvo daudzumu milimetros no norādītā pilnās stundas sākuma. Slānis neietekmē H28 novērojumus vai izkliedes riska aprēķinu.

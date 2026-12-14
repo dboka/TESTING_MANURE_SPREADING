@@ -13,6 +13,7 @@
 
   function create(map, createLayer, modelStatus) {
     const controls = $("#moistureControls");
+    const toggle = $("#moistureToggle");
     const label = $("#moistureTimeLabel");
     const meta = $("#moistureMeta");
     const passes = $("#moisturePassSelect");
@@ -74,7 +75,7 @@
       if (layer && map.hasLayer(layer)) map.removeLayer(layer);
       const Layer = createLayer(geometry.cells, [], 0, { mode: "moisture", cellBins: bins });
       layer = new Layer();
-      if (active) layer.addTo(map);
+      if (active && toggle.checked) layer.addTo(map);
     }
     function record(data, index, slot = 0) {
       if (!data || index === undefined) return null;
@@ -202,7 +203,7 @@
       }
     }
     function renderCell() {
-      cellPanel.hidden = !active || !selectedId;
+      cellPanel.hidden = !active || !toggle.checked || !selectedId;
       if (cellPanel.hidden) return;
       const index = cellLookup?.get(selectedId);
       if (index === undefined) {
@@ -240,7 +241,9 @@
         if (layer && map.hasLayer(layer)) map.removeLayer(layer);
         return;
       }
-      if (layer && !map.hasLayer(layer)) layer.addTo(map);
+      if (toggle.checked && layer && !map.hasLayer(layer)) layer.addTo(map);
+      if (!toggle.checked && layer && map.hasLayer(layer)) map.removeLayer(layer);
+      if (!toggle.checked) { renderCell(); return; }
       if (hsaf && geometry && passBytes) { renderHSAF(); return; }
       loadProduct();
     }
@@ -249,6 +252,18 @@
       municipalityCode = code;
       renderCell();
     }
+    toggle.addEventListener("change", () => {
+      if (toggle.checked) {
+        const precipitation = $("#precipitationToggle");
+        if (precipitation.checked) {
+          precipitation.checked = false;
+          precipitation.dispatchEvent(new Event("change"));
+        }
+        if (active && !hsaf) loadProduct();
+        else if (active && layer && !map.hasLayer(layer)) layer.addTo(map);
+      } else if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+      renderCell();
+    });
     passes.addEventListener("change", async () => {
       selectedPass = passes.value;
       const seq = ++request;

@@ -35,7 +35,12 @@
       snow.value = depth;
       snow.data_time_utc = hour;
       snow.version_time_utc = forecast.version_time_utc || forecast.source_updated_at_utc || forecast.downloaded_at_utc;
-      if (depth >= config.warning_threshold_cm) {
+      if (depth > config.warning_threshold_cm) {
+        snow.status = "restriction";
+        snow.label = `Izkliedes ierobežojums · prognozēta sniega sega ${formatted} cm`;
+        reasons.push({ model: "snow", title: "Prognozēta sniega sega",
+          detail: `Šai stundai prognozēti ${formatted} cm. KIRI atzīmē izkliedes ierobežojumu; uz faktiski ar sniegu klātas augsnes izkliedēt nedrīkst.` });
+      } else if (depth >= config.warning_threshold_cm) {
         snow.status = "warning";
         snow.label = `Prognozēta sniega sega · ${formatted} cm`;
         reasons.push({ model: "snow", title: "Prognozēta sniega sega", detail: `Šai stundai prognozēti ${formatted} cm. Uz sniega klātas augsnes izkliedēt nedrīkst.` });

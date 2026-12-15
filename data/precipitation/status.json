@@ -1,1 +1,1 @@
-{"ok":true,"attempted_at_utc":"2026-12-15T06:50:34Z","message":"Precipitation forecast refreshed from LVGMC"}
+{"ok":false,"attempted_at_utc":"2026-12-15T22:05:13Z","message":"ValueError: Unexpected hourly / three-hour forecast steps"}

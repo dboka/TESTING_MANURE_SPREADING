@@ -7,15 +7,16 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=h28-toggle-1" />
+    <link rel="stylesheet" href="src/styles.css?v=ifs-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
     <script defer src="src/snow-map.js?v=precipitation-1"></script>
     <script defer src="src/snow-map-webgl.js?v=precipitation-1"></script>
-    <script defer src="src/moisture.js?v=h28-toggle-1"></script>
-    <script defer src="src/precipitation.js?v=h28-toggle-1"></script>
-    <script defer src="src/main.js?v=h28-only-1"></script>
+    <script defer src="src/moisture.js?v=ifs-1"></script>
+    <script defer src="src/ifs.js?v=ifs-1"></script>
+    <script defer src="src/precipitation.js?v=ifs-1"></script>
+    <script defer src="src/main.js?v=ifs-1"></script>
   </head>
   <body>
     <main class="app">
@@ -56,6 +57,16 @@
         </div>
         <p id="modelNotice" class="sidebar-note" hidden></p>
         <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
+          <div class="ifs-controls">
+            <strong>ECMWF IFS · augsnes mitruma prognoze</strong>
+            <label class="moisture-toggle"><input id="ifsToggle" type="checkbox" /> Rādīt IFS prognozi kartē</label>
+            <div id="ifsMeta" class="snow-time-extent">Ieslēdz slāni, lai ielādētu prognozi.</div>
+            <label for="ifsSlider">Prognozes laiks: <strong id="ifsTime">—</strong></label>
+            <input id="ifsSlider" type="range" min="0" max="24" value="0" disabled aria-label="IFS prognozes laiks" />
+            <div id="ifsLegend" class="moisture-legend" aria-label="IFS volumetriskā mitruma krāsas"></div>
+            <p id="ifsWarning" class="sidebar-note" role="status" hidden></p>
+            <p class="sidebar-note">0–7 cm volumetriskais mitrums, m³/m³ × 100. IFS sākotnējā izšķirtspēja ir 0,1°; attēlošana 1 km šūnās nav fiziska izšķirtspējas paaugstināšana. Slānis nav iesaistīts riska aprēķinā.</p>
+          </div>
           <strong>H SAF H28 · virskārtas mitrums</strong>
           <label class="moisture-toggle"><input id="moistureToggle" type="checkbox" checked /> Rādīt H SAF H28 kartē</label>
           <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
@@ -129,6 +140,11 @@
             <div id="moistureCellDetails" class="snow-time-extent"></div>
             <svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg>
             <div id="moistureChartMeta" class="snow-time-extent"></div>
+          </div>
+          <div id="ifsCell" class="frost-history" hidden>
+            <strong id="ifsCellTitle"></strong>
+            <svg id="ifsChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas 72 stundu IFS mitruma prognoze"></svg>
+            <div id="ifsChartMeta" class="snow-time-extent"></div>
           </div>
           <div id="precipitationCell" class="frost-history" hidden></div>
         </div>

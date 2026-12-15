@@ -1,6 +1,14 @@
 # KIRI publiskā karte
 
-GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir H SAF H28 virskārtas mitruma novērojumi un atsevišķi ieslēdzama LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā.
+GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā.
+
+## ECMWF IFS augsnes mitruma prognoze
+
+Avots: [ECMWF Open Data IFS](https://www.ecmwf.int/en/forecasts/datasets/open-data), parametrs `vsw`, `levtype=sol`, `levelist=1` (0–7 cm), izšķirtspēja `0p1` (0,1°). `scripts/update_ifs.py` ar `ecmwf-opendata` lejupielādē jaunāko pilno 00, 06, 12 vai 18 UTC ciklu GRIB2 formātā — 0–72 h ik pēc 3 h. Dekodēšana ar ecCodes atlasa tikai Latvijai vajadzīgos sākotnējos 0,1° punktus. Vērtības ir **volumetriskais augsnes mitrums procentos** (`m³/m³ × 100`), atšķirībā no H28 relatīvā piesātinājuma. `-1` apzīmē NoData, nevis 0 %.
+
+`data/ifs/grid.json` satur KIRI šūnu un IFS punktu sasaisti. Robeža ir veidota no `data/municipalities.geojson`; tiek iekļauta **katra 1 km šūna ar pozitīvu pārklājumu ar Latviju**, arī tās, kuru centrs atrodas ārpus robežas. Attēlojamie poligoni ir nogriezti pie valsts robežas. Esošajiem KIRI šūnu ID ir saglabāta atbilstība; papildu robežšūnām ir negatīvi slāņa ID. Katru šūnu piesaista tuvākajam sākotnējā 0,1° režģa punktam. Tas ir tikai attēlošanas režģis, **nevis fiziska prognozes izšķirtspējas paaugstināšana**.
+
+Slāni ieslēdz ar **Rādīt IFS prognozi kartē**. Slīdnis izvēlas prognozes laiku; šūnas izvēle rāda 72 h diagrammu. Papildu robežšūnai diagramma atveras kartes uznirstošajā logā. H28, IFS un nokrišņu slāņi ir atsevišķi, un vienlaikus kartē redzams viens no tiem. `.github/workflows/ifs-forecast.yml` pārbauda jaunu ciklu ik pēc trim stundām. `data/ifs/forecast.json` tiek aizstāts tikai pēc pilnas 25 laika soļu un vērtību validācijas. Neveiksmes gadījumā paliek pēdējā derīgā prognoze, un `data/ifs/status.json` publicē kļūdas statusu. Manuāli: `python scripts/update_ifs_job.py`. Režģa pārbaudei: `python scripts/update_ifs.py --grid-only`.
 
 ## H SAF H28 virskārtas mitrums
 
@@ -8,7 +16,7 @@ Avots: [H SAF H28 ASCAT surface soil moisture](https://user.eumetsat.int/catalog
 
 Noklusējuma kartē redzams katras šūnas jaunākais novērojums no pēdējām 72 stundām, kā arī izvēlētās šūnas iepriekšējais pārlidojums. Var izvēlēties saglabātu pārlidojumu un apskatīt H28 vēsturi. Vērtības ir **relatīvais augsnes piesātinājums procentos**. Karte rāda kvalitātes karodziņu, zemes seguma klasi, satelītu un novērojuma laiku. H28 vērtībām netiek lietota cita produkta SWI010 klimatoloģija.
 
-Mitruma sadaļas slēdzis **Rādīt H SAF H28 kartē** ļauj paslēpt satelīta slāni. Ieslēdzot nokrišņu prognozi, H28 slānis tiek izslēgts; ieslēdzot H28, nokrišņu slānis tiek izslēgts. Tādējādi kartē redzams izvēlētais datu slānis.
+Mitruma sadaļas slēdzis **Rādīt H SAF H28 kartē** ļauj paslēpt satelīta slāni. Ieslēdzot citu mitruma vai nokrišņu slāni, H28 slānis tiek izslēgts; ieslēdzot H28, pārējie slāņi tiek izslēgti.
 
 ## LVĢMC nokrišņu prognoze
 

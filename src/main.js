@@ -70,6 +70,7 @@ const modelStatuses = {
   frost: document.querySelector("#frostStatus"),
 };
 const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture);
+const ifs = KiriIFS.create(map, modelStatuses.moisture);
 const precipitation = KiriPrecipitation.create(map, KiriSnowMap.createLayer);
 const toggleLandcover = document.querySelector("#toggleLandcover");
 const toggleWater = document.querySelector("#toggleWater");
@@ -310,6 +311,7 @@ function clearSelection() {
   selectedCellFeature = undefined;
   selectedCellContext = undefined;
   moisture.selectCell(null);
+  ifs.selectCell(null);
   precipitation.selectCell(null);
   snowDisplayedHour = undefined;
   selectedMunicipality = undefined;
@@ -329,6 +331,7 @@ function clearSelection() {
 
 function selectCell(feature) {
   precipitation.selectCell(feature.properties.grid_id);
+  ifs.selectCell(feature.properties.grid_id);
   const sequence = ++snowSequence;
   selectedMunicipality = municipalityByCode?.get(String(feature.properties.municipality_code));
   if (!selectedMunicipality) throw new Error("Šūnas pašvaldība nav atrasta");
@@ -1080,6 +1083,7 @@ function syncView() {
   if (!frostHistoryPanel.hidden) renderFrostHistory();
   showForecastLayer();
   moisture.activate(viewMode === "why" && activeModel === "moisture");
+  ifs.activate(viewMode === "why" && activeModel === "moisture" && !selectedArchive);
   precipitation.activate(viewMode === "why" && activeModel === "moisture" && !selectedArchive);
 }
 

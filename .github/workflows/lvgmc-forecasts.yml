@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: kiri-nightly-update
+  group: kiri-data-publish
   cancel-in-progress: false
 
 jobs:

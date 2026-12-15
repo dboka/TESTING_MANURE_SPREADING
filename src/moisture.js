@@ -254,6 +254,11 @@
     }
     toggle.addEventListener("change", () => {
       if (toggle.checked) {
+        const ifs = $("#ifsToggle");
+        if (ifs.checked) {
+          ifs.checked = false;
+          ifs.dispatchEvent(new Event("change"));
+        }
         const precipitation = $("#precipitationToggle");
         if (precipitation.checked) {
           precipitation.checked = false;

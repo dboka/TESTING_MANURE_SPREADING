@@ -30,6 +30,7 @@ DIRECTORIES = (
     "data/snow/layouts",
     "data/tiles",
     "data/hsaf",
+    "data/ifs",
     "data/forecast_history",
 )
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}

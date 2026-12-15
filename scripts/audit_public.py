@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", "README.md", "index.html", "forecast-history.html",
+    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", ".github/workflows/ifs-forecast.yml", "README.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
@@ -21,10 +21,11 @@ EXACT = {
     "scripts/update_snow.py", "scripts/snow_history.py",
     "scripts/update_precipitation.py", "scripts/update_lvgmc.py", "scripts/test_update_precipitation.py",
     "scripts/import_hsaf.py", "scripts/update_hsaf_h28.py", "scripts/update_nightly.py",
+    "scripts/update_ifs.py", "scripts/update_ifs_job.py",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
             "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
-            "data/forecast_history/")
+            "data/forecast_history/", "data/ifs/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)
 

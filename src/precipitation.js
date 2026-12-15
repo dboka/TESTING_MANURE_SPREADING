@@ -104,6 +104,11 @@
     }
     toggle.addEventListener("change", () => {
       if (toggle.checked) {
+        const ifs = document.querySelector("#ifsToggle");
+        if (ifs.checked) {
+          ifs.checked = false;
+          ifs.dispatchEvent(new Event("change"));
+        }
         const hsaf = document.querySelector("#moistureToggle");
         if (hsaf.checked) {
           hsaf.checked = false;

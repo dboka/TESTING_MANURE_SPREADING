@@ -10,6 +10,8 @@ Avots: [ECMWF Open Data IFS](https://www.ecmwf.int/en/forecasts/datasets/open-da
 
 Slāni ieslēdz ar **Rādīt IFS prognozi kartē**. Slīdnis izvēlas prognozes laiku; šūnas izvēle rāda 72 h diagrammu. Papildu robežšūnai diagramma atveras kartes uznirstošajā logā. H28, IFS un nokrišņu slāņi ir atsevišķi, un vienlaikus kartē redzams viens no tiem. `.github/workflows/ifs-forecast.yml` pārbauda jaunu ciklu ik pēc trim stundām. `data/ifs/forecast.json` tiek aizstāts tikai pēc pilnas 25 laika soļu un vērtību validācijas. Neveiksmes gadījumā paliek pēdējā derīgā prognoze, un `data/ifs/status.json` publicē kļūdas statusu. Manuāli: `python scripts/update_ifs_job.py`. Režģa pārbaudei: `python scripts/update_ifs.py --grid-only`.
 
+Kartes veiktspējai aptuveni 63 tūkstošus vienkāršu, pie robežas nogrieztu četrstūru zīmē esošais WebGL slānis; aptuveni 2,4 tūkstošus sarežģītu robežpoligonu zīmē atsevišķs Canvas slānis. Prognozes slīdnis maina krāsu buferi, nepārbūvējot ģeometriju. Ja WebGL nav pieejams, pārskata mērogā Canvas rezerves slānis zīmē šūnas pikseļu taisnstūros, bet tuvākā mērogā izmanto precīzus četrstūrus.
+
 ## H SAF H28 virskārtas mitrums
 
 Avots: [H SAF H28 ASCAT surface soil moisture](https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A1032). `scripts/update_hsaf_h28.py` katru nakti paņem jaunās Latviju pārklājošās E054N024 un E060N024 NetCDF datnes no H SAF FTP, paraugo tās KIRI šūnu centros un saglabā apstrādes un zemes seguma karodziņus. Jaunie pārlidojumi tiek saspiesti un pievienoti `data/hsaf/overpasses/`; jau publicētie netiek dzēsti. Dienu novērojumu rindas tiek papildinātas `data/hsaf/recent_history/`. Darbplūsmai vajadzīgi GitHub repozitorija noslēpumi `HSAF_USER` un `HSAF_PASSWORD`.

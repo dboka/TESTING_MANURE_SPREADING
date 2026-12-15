@@ -70,7 +70,7 @@ const modelStatuses = {
   frost: document.querySelector("#frostStatus"),
 };
 const moisture = KiriMoisture.create(map, KiriSnowMap.createLayer, modelStatuses.moisture);
-const ifs = KiriIFS.create(map, modelStatuses.moisture);
+const ifs = KiriIFS.create(map, KiriSnowMap.createLayer, modelStatuses.moisture);
 const precipitation = KiriPrecipitation.create(map, KiriSnowMap.createLayer);
 const toggleLandcover = document.querySelector("#toggleLandcover");
 const toggleWater = document.querySelector("#toggleWater");

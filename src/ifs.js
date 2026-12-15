@@ -58,7 +58,26 @@
     return inside;
   }
 
-  function create(map, modelStatus) {
+  function binFor(value) {
+    return value < 0 ? 0 : value < 100 ? 1 : value < 200 ? 2
+      : value < 300 ? 3 : value < 400 ? 4 : 5;
+  }
+
+  function convexQuad(ring) {
+    if (ring.length !== 8) return false;
+    let positive = false, negative = false;
+    for (let i = 0; i < 4; i++) {
+      const a = i * 2, b = (i + 1) % 4 * 2, c = (i + 2) % 4 * 2;
+      const cross = (ring[b] - ring[a]) * (ring[c + 1] - ring[b + 1]) -
+        (ring[b + 1] - ring[a + 1]) * (ring[c] - ring[b]);
+      positive ||= cross > 0;
+      negative ||= cross < 0;
+      if (positive && negative) return false;
+    }
+    return positive || negative;
+  }
+
+  function create(map, createLayer, modelStatus) {
     const toggle = $("#ifsToggle"), slider = $("#ifsSlider"), time = $("#ifsTime");
     const meta = $("#ifsMeta"), warning = $("#ifsWarning"), legend = $("#ifsLegend");
     const cell = $("#ifsCell"), title = $("#ifsCellTitle"), chart = $("#ifsChart");
@@ -72,7 +91,9 @@
       item.append(swatch, document.createTextNode(label));
       return item;
     }));
-    let active = false, forecast, grid, lookup, layer, selectedId, loadedAt = 0, pending, lastStatus;
+    let active = false, forecast, grid, lookup, fastLayer, borderLayer;
+    let fastCells = [], borderRows = [], edgeRows = [], fastBins;
+    let selectedId, loadedAt = 0, pending, lastStatus;
     let edgePopup;
 
     const CanvasLayer = L.Layer.extend({
@@ -106,10 +127,10 @@
         const top = halfWorld - origin.y / scale, bottom = halfWorld - (origin.y + size.y) / scale;
         const paths = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
         const values = forecast.values_tenths_percent[Number(slider.value)];
-        for (const row of grid.cells) {
+        for (const row of borderRows) {
           const value = values[row[1]];
-          if (value < 0) continue;
-          const bin = value < 100 ? 1 : value < 200 ? 2 : value < 300 ? 3 : value < 400 ? 4 : 5;
+          const bin = binFor(value);
+          if (!bin) continue;
           const bounds = row[3];
           if (bounds[2] < left || bounds[0] > right || bounds[3] < bottom || bounds[1] > top) continue;
           const path = paths[bin];
@@ -133,6 +154,45 @@
         }
       },
     });
+
+    function setBounds(row) {
+      let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+      for (const ring of row[2]) for (let i = 0; i < ring.length; i += 2) {
+        minx = Math.min(minx, ring[i]); maxx = Math.max(maxx, ring[i]);
+        miny = Math.min(miny, ring[i + 1]); maxy = Math.max(maxy, ring[i + 1]);
+      }
+      row[3] = [minx, miny, maxx, maxy];
+    }
+    function syncLayers() {
+      if (!fastLayer || !borderLayer) return;
+      if (active && toggle.checked) {
+        if (!map.hasLayer(fastLayer)) fastLayer.addTo(map);
+        if (!map.hasLayer(borderLayer)) borderLayer.addTo(map);
+      } else {
+        if (map.hasLayer(fastLayer)) map.removeLayer(fastLayer);
+        if (map.hasLayer(borderLayer)) map.removeLayer(borderLayer);
+      }
+    }
+    function prepareGrid(nextGrid) {
+      if (fastLayer && map.hasLayer(fastLayer)) map.removeLayer(fastLayer);
+      if (borderLayer && map.hasLayer(borderLayer)) map.removeLayer(borderLayer);
+      fastCells = []; borderRows = []; edgeRows = [];
+      for (const row of nextGrid.cells) {
+        if (row[0] < 0) { setBounds(row); edgeRows.push(row); }
+        if (row[2].length === 1 && convexQuad(row[2][0])) {
+          fastCells.push([row[0], row[1], ...row[2][0]]);
+        } else {
+          if (!row[3]) setBounds(row);
+          borderRows.push(row);
+        }
+      }
+      fastBins = new Uint8Array(fastCells.length);
+      const FastLayer = createLayer(fastCells, [], 0,
+        { mode: "ifs", pane: "ifsPane", cellBins: fastBins });
+      fastLayer = new FastLayer();
+      borderLayer = new CanvasLayer();
+      lookup = new Map(nextGrid.cells.map((row) => [String(row[0]), row[1]]));
+    }
 
     function validate(next, nextGrid) {
       if (next.model !== "IFS" || next.parameter !== "vsw" || next.levelist !== 1 ||
@@ -158,18 +218,13 @@
             const gridResponse = await fetch(next.grid_path);
             if (!gridResponse.ok) throw new Error(`Režģis: HTTP ${gridResponse.status}`);
             nextGrid = await gridResponse.json();
-            nextGrid.cells.forEach((row) => {
-              const flat = row[2].flat();
-              const xs = flat.filter((_, i) => i % 2 === 0), ys = flat.filter((_, i) => i % 2 === 1);
-              row[3] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-            });
           }
           validate(next, nextGrid);
           const statusResponse = await fetch("data/ifs/status.json", { cache: "no-store" });
           lastStatus = statusResponse.ok ? await statusResponse.json() : null;
           const changed = !forecast || forecast.cycle_utc !== next.cycle_utc;
+          if (grid !== nextGrid) prepareGrid(nextGrid);
           forecast = next; grid = nextGrid;
-          lookup = new Map(grid.cells.map((row) => [String(row[0]), row[1]]));
           if (changed) slider.value = Math.max(0, Math.min(24,
             Math.round((Date.now() - Date.parse(next.cycle_utc)) / 10800000)));
           slider.disabled = false;
@@ -187,10 +242,16 @@
     }
     function render() {
       if (!forecast || !grid) return;
-      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-      layer = new CanvasLayer();
-      if (active && toggle.checked) layer.addTo(map);
       const step = Number(slider.value);
+      const values = forecast.values_tenths_percent[step];
+      for (let i = 0; i < fastCells.length; i++) fastBins[i] = binFor(values[fastCells[i][1]]);
+      if (fastLayer.gl) fastLayer.updateBins();
+      syncLayers();
+      if (active && toggle.checked) {
+        if (fastLayer.fallback) fastLayer.fallback.redraw();
+        else fastLayer.redraw();
+        borderLayer.redraw();
+      }
       time.textContent = `${stamp(forecast.valid_times_utc[step])} · +${forecast.steps_hours[step]} h`;
       meta.textContent = `IFS cikls ${stamp(forecast.cycle_utc)} · atjaunots ${stamp(forecast.updated_at_utc)} · ${grid.cell_count.toLocaleString("lv-LV")} Latvijas šūnas`;
       if (lastStatus?.ok === false) {
@@ -222,8 +283,7 @@
     function showEdgeCell(event) {
       if (!active || !toggle.checked || !grid || map.getZoom() < 10) return;
       const xy = L.Projection.SphericalMercator.project(event.latlng);
-      for (const row of grid.cells) {
-        if (row[0] >= 0) continue;
+      for (const row of edgeRows) {
         const [minx, miny, maxx, maxy] = row[3];
         if (xy.x < minx || xy.x > maxx || xy.y < miny || xy.y > maxy) continue;
         if (!row[2].reduce((inside, ring) => inside !== pointInRing(xy.x, xy.y, ring), false)) continue;
@@ -252,10 +312,7 @@
         }
       } else if (edgePopup) map.closePopup(edgePopup);
       if (toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60000)) refresh();
-      if (layer) {
-        if (active && toggle.checked && !map.hasLayer(layer)) layer.addTo(map);
-        else if ((!active || !toggle.checked) && map.hasLayer(layer)) map.removeLayer(layer);
-      }
+      syncLayers();
       renderCell();
     });
     slider.addEventListener("input", render);
@@ -266,10 +323,7 @@
       activate(value) {
         active = value;
         if (active && toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60000)) refresh();
-        if (layer) {
-          if (active && toggle.checked && !map.hasLayer(layer)) layer.addTo(map);
-          else if ((!active || !toggle.checked) && map.hasLayer(layer)) map.removeLayer(layer);
-        }
+        syncLayers();
         if (!active && edgePopup) map.closePopup(edgePopup);
         renderCell();
       },

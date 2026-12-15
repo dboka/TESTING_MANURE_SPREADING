@@ -11,6 +11,8 @@
     "rgba(69,155,166,.84)", "rgba(34,88,154,.88)", "rgba(219,61,97,.95)"];
   const precipitationColors = [null, "rgba(191,224,241,.78)", "rgba(103,178,217,.82)",
     "rgba(49,119,189,.86)", "rgba(30,65,136,.9)"];
+  const ifsColors = [null, "rgba(217,180,118,.86)", "rgba(232,220,157,.85)",
+    "rgba(148,205,177,.85)", "rgba(69,155,166,.86)", "rgba(34,88,154,.9)"];
 
   function colorBin(tenths) {
     if (!Number.isFinite(tenths) || tenths <= 0) return 0;
@@ -75,6 +77,11 @@
         const top = halfWorld - origin.y / scale;
         const bottom = halfWorld - (origin.y + size.y) / scale;
         const paths = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+        // The IFS canvas reserve uses pixel rectangles at overview zooms. A 1 km
+        // square is only about a pixel there; a 60k-polygon Path2D fill can stall
+        // browsers without WebGL for several seconds.
+        const ifsOverview = this.options.mode === "ifs" && map.getZoom() <= 9;
+        let lastOverviewBin = 0;
         const riskBins = this.options.mode === "risk" && !this.options.cellBins
           ? this.points.map((point) => window.KiriRisk.evaluatePoint(point[2], this.options.forecast,
             this.options.config, this.hourIndex).bin) : null;
@@ -90,6 +97,18 @@
           const minY = Math.min(cell[3], cell[5], cell[7], cell[9]);
           const maxY = Math.max(cell[3], cell[5], cell[7], cell[9]);
           if (maxX < left || minX > right || maxY < bottom || minY > top) continue;
+          if (ifsOverview) {
+            if (bin !== lastOverviewBin) {
+              context.fillStyle = ifsColors[bin];
+              lastOverviewBin = bin;
+            }
+            const x = (minX + halfWorld) * scale - origin.x;
+            const y = (halfWorld - maxY) * scale - origin.y;
+            context.fillRect(x, y, Math.max(1, (maxX - minX) * scale),
+              Math.max(1, (maxY - minY) * scale));
+            visible++;
+            continue;
+          }
           const path = paths[bin];
           path.moveTo((cell[2] + halfWorld) * scale - origin.x, (halfWorld - cell[3]) * scale - origin.y);
           for (let vertex = 4; vertex <= 8; vertex += 2) {
@@ -99,10 +118,11 @@
           path.closePath();
           visible++;
         }
-        for (let bin = 1; bin <= (this.options.mode === "moisture" ? 5 : 4); bin++) {
+        for (let bin = 1; !ifsOverview && bin <= (["moisture", "ifs"].includes(this.options.mode) ? 5 : 4); bin++) {
           context.fillStyle = this.options.mode === "risk" ? riskColors[bin]
             : this.options.mode === "frost" ? frostColors[bin]
               : this.options.mode === "moisture" ? moistureColors[bin]
+                : this.options.mode === "ifs" ? ifsColors[bin]
                 : this.options.mode === "precipitation" ? precipitationColors[bin] : colors[bin];
           context.fill(paths[bin]);
           if (map.getZoom() >= 10) {

@@ -32,6 +32,14 @@
       uniform float u_mode;
       void main() {
         if (v_bin < 0.5) discard;
+        if (u_mode > 4.5) {
+          if (v_bin < 1.5) gl_FragColor = vec4(0.85, 0.71, 0.46, 0.86);
+          else if (v_bin < 2.5) gl_FragColor = vec4(0.91, 0.86, 0.62, 0.85);
+          else if (v_bin < 3.5) gl_FragColor = vec4(0.58, 0.80, 0.69, 0.85);
+          else if (v_bin < 4.5) gl_FragColor = vec4(0.27, 0.61, 0.65, 0.86);
+          else gl_FragColor = vec4(0.13, 0.35, 0.60, 0.90);
+          return;
+        }
         if (u_mode > 3.5) {
           if (v_bin < 1.5) gl_FragColor = vec4(0.75, 0.88, 0.95, 0.78);
           else if (v_bin < 2.5) gl_FragColor = vec4(0.40, 0.70, 0.85, 0.82);
@@ -219,7 +227,8 @@
         gl.useProgram(this.program);
         gl.uniform4f(this.viewLocation, left, bottom, right, top);
         gl.uniform1f(this.modeLocation, this.mode === "risk" ? 1 : this.mode === "frost" ? 2
-          : this.mode === "moisture" ? 3 : this.mode === "precipitation" ? 4 : 0);
+          : this.mode === "moisture" ? 3 : this.mode === "precipitation" ? 4
+            : this.mode === "ifs" ? 5 : 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.positionBuffer);
         gl.enableVertexAttribArray(this.positionLocation);
         gl.vertexAttribPointer(this.positionLocation, 2, gl.FLOAT, false, 0, 0);

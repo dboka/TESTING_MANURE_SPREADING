@@ -1,4 +1,4 @@
-"""Merge LVÄ†ā€˛Ä€Ā¢MC hourly observations, resume a durable checkpoint and publish the KIRI grid."""
+"""Advance the KIRI thermal-state grid from hourly CLIDATA observations."""
 
 from __future__ import annotations
 
@@ -75,25 +75,48 @@ class WeatherGrid:
 
     def interpolate(self, code, measurements):
         if not measurements:
-            return (np.full(self.targets, np.nan, np.float32), np.full(self.targets, np.inf, np.float32),
-                    np.zeros(self.targets, np.uint8), np.zeros(self.targets, np.uint8))
+            size = self.targets
+            return (np.full(size, np.nan, np.float32), np.full(size, np.inf, np.float32),
+                    np.zeros(size, np.uint8), np.zeros(size, np.uint8))
         ids = sorted(measurements)
         available = tuple(self.index[i] for i in ids)
+        values = np.asarray([measurements[i] for i in ids], dtype=np.float64)
+        if code in self.config["kriging"]["families"]:
+            return self.interpolate_kriging(code, available, values)
         nearest, weights, distances, count = self.weights(code, available)
-        values = np.asarray([measurements[i] for i in ids], dtype=np.float32)
-        interpolated = (weights * values[nearest]).sum(axis=1)
+        interpolated = (weights * values[nearest]).sum(axis=1).astype(np.float32)
         interpolated[count < self.config["inputs"][code]["min_stations"]] = np.nan
         method = np.where(np.isfinite(interpolated), 1, 0).astype(np.uint8)
-        if self.kriging and len(values) >= self.config["kriging"]["min_stations"]:
-            family, eligible, used, distances_uk = self.uk_geometry(code, available)
-            if eligible.sum() >= self.config["kriging"]["min_stations"]:
-                prediction = self.kriging.predict(family, used, self.reference, values[eligible], distances_uk)
-                if prediction is not None:
-                    allowed = (np.isfinite(interpolated) & ~self.kriging.incomplete[family] &
-                               (distances_uk.min(axis=1) <= self.config["inputs"][code]["radius_km"]))
-                    interpolated[allowed] = prediction[allowed]
-                    method[allowed] = 2
         return interpolated, distances, count, method
+
+    def interpolate_kriging(self, code, available, values):
+        limits = self.config["inputs"][code]
+        result = np.full(self.targets, np.nan, np.float32)
+        distances = np.full(self.targets, np.inf, np.float32)
+        count = np.zeros(self.targets, np.uint8)
+        if self.kriging:
+            family, eligible, used, distance_matrix = self.uk_geometry(code, available)
+            if len(used):
+                distances = distance_matrix.min(axis=1)
+                count = (distance_matrix <= limits["radius_km"]).sum(axis=1).astype(np.uint8)
+                if len(used) >= self.config["kriging"]["min_stations"]:
+                    prediction = self.kriging.predict(family, used, self.reference, values[eligible], distance_matrix)
+                    if prediction is not None:
+                        supported = (count >= limits["min_stations"]) & ~self.kriging.incomplete[family]
+                        result[supported] = prediction[supported]
+        method = np.where(np.isfinite(result), 2, 0).astype(np.uint8)
+        return result, distances, count, method
+
+    def grass_display(self, observations):
+        stations = {ident: value for (code, ident), value in observations.items() if code == "HMTHAV"}
+        field = self.interpolate("HMTHAV", stations)
+        if not stations:
+            return field, field[0], field[0]
+        ids = sorted(stations)
+        distance = self.distances[:, [self.index[ident] for ident in ids]]
+        closest = distance.argmin(axis=1)
+        nearest_value = np.asarray([stations[ident] for ident in ids], dtype=np.float32)[closest]
+        return field, nearest_value, distance[np.arange(self.targets), closest]
 
     def hour(self, observations):
         grouped = {code: {} for code in CODES}
@@ -219,7 +242,7 @@ def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payl
         observations = hours.get(label, {})
         weather = weather_grid.hour(observations)
         fields = tuple(field for field, _, _, _ in weather)
-        air, snow, precipitation, grass = fields
+        air, snow, precipitation, model_grass = fields
         if stamp >= start:
             deep, deep_meta = deep_grid.hour(stamp)
             boundary, transmission, grass_weight = state.advance(fields, deep, weather[3][1])
@@ -238,10 +261,13 @@ def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payl
         boundary, tuple(np.stack(series) for series in weather_window), np.stack(melt_window), warmed_up)
     soil, soil_weight, soil_error = deep
     deep_at, deep_count, rmse, age, deep_distance = deep_meta
-    metrics.update(air=air, snow=snow, precipitation=precipitation, soil=soil, grass=grass, grass_weight=grass_weight,
+    grass_weather, nearest_grass, nearest_grass_distance = weather_grid.grass_display(observations)
+    metrics.update(air=air, snow=snow, precipitation=precipitation, soil=soil, grass=grass_weather[0],
+                   grass_nearest=nearest_grass, grass_nearest_km=nearest_grass_distance,
+                   grass_model=np.where(grass_weight > 0, model_grass, np.nan), grass_weight=grass_weight,
                    boundary=boundary, insulation=1 - transmission, soil_weight=soil_weight,
                    gradient=boundary - soil, soil_distance=deep_distance)
-    for (_, distance, count, method), name in zip(weather, ("air", "snow", "rain", "grass")):
+    for (_, distance, count, method), name in zip((*weather[:3], grass_weather), ("air", "snow", "rain", "grass")):
         metrics[f"{name}_distance"] = np.where(count > 0, distance, np.nan)
         metrics[f"{name}_stations"] = count
         metrics[f"{name}_method"] = method

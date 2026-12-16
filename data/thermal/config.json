@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "initial_month": 8,
   "initial_day": 1,
   "warmup_hours": 1440,
@@ -110,9 +110,7 @@
     },
     "families": {
       "HTDRY": "temperature",
-      "HSNOW": "precipitation",
-      "HPRAB": "precipitation",
-      "HMTHAV": "temperature"
+      "HPRAB": "precipitation"
     }
   }
 }

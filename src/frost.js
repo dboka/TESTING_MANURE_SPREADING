@@ -66,8 +66,9 @@
     return Number.isFinite(value) ? `${format.format(value)}${unit ? " " + unit : ""}` : "Nav datu";
   }
 
-  function appendRows(panel, title, rows) {
+  function appendRows(panel, title, rows, open = false) {
     const section = document.createElement("details");
+    section.open = open;
     const summary = document.createElement("summary");
     summary.textContent = title;
     const list = document.createElement("dl");
@@ -89,14 +90,21 @@
       values[name] = value === -2147483648 ? NaN : value / scale;
     });
     const row = (label, key, unit) => [label, valueText(values[key], unit)];
+    const grassObservation = Number.isFinite(values.grass_nearest)
+      ? `${valueText(values.grass_nearest, "°C")} · ${valueText(values.grass_nearest_km, "km")}` : "Nav datu";
     appendRows(panel, "Ievades dati", [
-      row("Gaisa temperatūra · HTDRY", "air", "°C"), row("Sniega sega · HSNOW", "snow", "cm"),
-      row("Stundas nokrišņi · HPRAB", "precipitation", "mm"),
+      row("Gaisa temperatūra · HTDRY · krīgings", "air", "°C"),
+      row("Stundas nokrišņi · HPRAB · krīgings", "precipitation", "mm"),
+      row("Sniega sega · HSNOW · IDW", "snow", "cm"),
       row("Temperatūra zāles augstumā · HMTHAV", "grass", "°C"),
+      ["Tuvākās stacijas HMTHAV mērījums", grassObservation],
+      ["HMTHAV korekcija modelī", values.grass_weight > 0
+        ? valueText(values.grass_model, "°C")
+        : values.snow > 0 ? "Izslēgta sniega segas dēļ" : "Korekcija nav pieejama"],
       row("Augsne 15 cm dziļumā", "soil", "°C"),
       row("Virskārtas termiskā aplēse", "boundary", "°C"),
       row("Virskārtas aplēse mīnus 15 cm", "gradient", "°C"),
-    ]);
+    ], true);
     appendRows(panel, "Aprēķinātie rādītāji", [
       row("Vidējā gaisa temperatūra 24 h", "air_mean", "°C"), row("Minimālā 24 h", "air_min", "°C"),
       row("Maksimālā 24 h", "air_max", "°C"),

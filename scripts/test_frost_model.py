@@ -1,15 +1,17 @@
 """Regression cases for frost memory, melt priority and hourly replay."""
 
 import json
+from copy import deepcopy
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import Mock
 
 import numpy as np
 
 from frost_model import FREEZING, FROZEN, MELTING, PARTIAL, UNFROZEN, UNKNOWN, ThermalState, melt_hour
-from update_thermal import DeepGrid, summarize, publish
+from update_thermal import DeepGrid, WeatherGrid, summarize, publish
 from frost_observations import unpack_hourly
 from frost_spatial import Kriging, drift
 
@@ -115,6 +117,8 @@ class ThermalTest(unittest.TestCase):
         geometry = [1, 2], xy, "test-layout"
         deep = {"date": "2026-01-01", "stations": []}
         archive = {}
+        config = deepcopy(C)
+        config["kriging"]["families"] = {}
         for hour in range(70 * 24 + 1):
             stamp = (begin + hour * HOUR).strftime("%Y.%m.%d %H:%M:%S")
             a, snow = (3, 0) if hour < 68 * 24 else (-4, 6)
@@ -125,14 +129,42 @@ class ThermalTest(unittest.TestCase):
             stop = last - 8 * HOUR
             # Correct an already processed hour in the rolling revision window.
             initial = {s: values for s, values in archive.items() if s <= stop.strftime("%Y.%m.%d %H:%M:%S")}
-            meta, metrics, cp = summarize(initial, stop, target, C, "config", stations, geometry, deep)
+            meta, metrics, cp = summarize(initial, stop, target, config, "config", stations, geometry, deep)
             publish(target, meta, metrics, cp, stop)
             archive[(stop - HOUR).strftime("%Y.%m.%d %H:%M:%S")]["HTDRY", "A"] = -7
-            advanced = summarize(archive, last, target, C, "config", stations, geometry, deep)
-            fresh = summarize(archive, last, Path(empty), C, "config", stations, geometry, deep)
+            advanced = summarize(archive, last, target, config, "config", stations, geometry, deep)
+            fresh = summarize(archive, last, Path(empty), config, "config", stations, geometry, deep)
             self.assertEqual(advanced[0]["classes"], fresh[0]["classes"])
             for key, values in fresh[1].items():
                 np.testing.assert_array_equal(advanced[1][key], values, err_msg=key)
+
+    def test_interpolation_assignment_and_grass_display_on_snow(self):
+        config = deepcopy(C)
+        config["kriging"]["min_stations"] = 2
+        xy = np.array([[0, 0], [3000, 3000]])
+        mock_kriging = Mock()
+        mock_kriging.geometry.return_value = np.column_stack((xy, np.ones((2, 3))))
+        mock_kriging.predict.return_value = np.array([4.5, 5.5])
+        mock_kriging.incomplete = {family: np.zeros(2, dtype=bool) for family in ("temperature", "precipitation")}
+        grid = WeatherGrid(xy, dict(zip(("A", "B"), xy)), config, mock_kriging)
+        samples = {"A": 1.0, "B": 4.0}
+        for code in ("HTDRY", "HPRAB"):
+            estimate, _, _, method = grid.interpolate(code, samples)
+            np.testing.assert_array_equal(method, [2, 2])
+            np.testing.assert_array_equal(estimate, [4.5, 5.5])
+        self.assertEqual(mock_kriging.predict.call_count, 2)
+        for code in ("HSNOW", "HMTHAV"):
+            self.assertTrue((grid.interpolate(code, samples)[3] == 1).all())
+        self.assertEqual(mock_kriging.predict.call_count, 2)
+        mock_kriging.predict.return_value = None
+        self.assertTrue(np.isnan(grid.interpolate("HPRAB", samples)[0]).all())
+        observations = {("HSNOW", "A"): 3., ("HSNOW", "B"): 3.,
+                        ("HMTHAV", "A"): 2., ("HMTHAV", "B"): 5.}
+        self.assertTrue(np.isnan(grid.hour(observations)[3][0]).all())
+        grass, nearest, distance = grid.grass_display(observations)
+        self.assertTrue(np.isfinite(grass[0]).all())
+        np.testing.assert_array_equal(nearest, [2, 5])
+        np.testing.assert_array_equal(distance, [0, 0])
 
     def test_universal_kriging_reproduces_reference_polynomial_drift(self):
         rng = np.random.default_rng(42)

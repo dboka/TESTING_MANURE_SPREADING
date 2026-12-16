@@ -57,7 +57,12 @@ class Kriging:
         system = np.block([[covariance, design], [design.T, np.zeros((design_count, design_count))]])
         if np.linalg.cond(system) > settings["max_condition"]:
             return None
-        alpha_beta = np.linalg.solve(system, np.concatenate((values, np.zeros(design_count))))
+        if np.ptp(values) == 0:
+            return np.full(len(distance), values[0])
+        try:
+            alpha_beta = np.linalg.solve(system, np.concatenate((values, np.zeros(design_count))))
+        except np.linalg.LinAlgError:
+            return None
         # Distances for interpolation use the reference station positions.
         predicted = (np.einsum("ij,j->i", np.exp(-distance / cov), alpha_beta[:len(values)]) +
                      np.einsum("ij,j->i", self.grid[family], alpha_beta[len(values):]))

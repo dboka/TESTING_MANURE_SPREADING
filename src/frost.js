@@ -117,7 +117,11 @@
       row("Potenciālās sniega kušanas indekss 24 h", "melt", "°C·h"),
     ]);
     const method = ["nav aplēses", "IDW", "universālais krīgings"];
-    const station = (label, key) => [label, `${values[`${key}_stations`]} st. · ${valueText(values[`${key}_distance`], "km")} · ${method[values[`${key}_method`]] ?? "—"}`];
+    const station = (label, key) => {
+      const description = method[values[`${key}_method`]] ?? "—";
+      const coverage = values[`${key}_extended`] === 1 ? " · paplašināts staciju rādiuss" : "";
+      return [label, `${values[`${key}_stations`]} st. · ${valueText(values[`${key}_distance`], "km")} · ${description}${coverage}`];
+    };
     appendRows(panel, "Datu kvalitāte un pārklājums", [
       ["LVĢMC stundas datu pārbaude", "Filtrēti nederīgie CLIDATA karodziņi un vērtības ārpus robežām"],
       station("HTDRY stacijas · tuvākā", "air"), station("HSNOW stacijas · tuvākā", "snow"),

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "initial_month": 8,
   "initial_day": 1,
   "warmup_hours": 1440,
@@ -25,7 +25,8 @@
         150
       ],
       "radius_km": 80,
-      "min_stations": 2
+      "min_stations": 2,
+      "extended_radius_km": 85
     },
     "HPRAB": {
       "bounds": [
@@ -33,7 +34,8 @@
         250
       ],
       "radius_km": 70,
-      "min_stations": 2
+      "min_stations": 2,
+      "extended_radius_km": 85
     },
     "HMTHAV": {
       "bounds": [

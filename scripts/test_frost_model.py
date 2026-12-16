@@ -11,8 +11,8 @@ from unittest.mock import Mock
 import numpy as np
 
 from frost_model import FREEZING, FROZEN, MELTING, PARTIAL, UNFROZEN, UNKNOWN, ThermalState, melt_hour
-from update_thermal import DeepGrid, WeatherGrid, summarize, publish
-from frost_observations import unpack_hourly
+from update_thermal import DeepGrid, WeatherGrid, coverage, summarize, publish
+from frost_observations import station_table, unpack_hourly
 from frost_spatial import Kriging, drift
 
 
@@ -87,6 +87,31 @@ class ThermalTest(unittest.TestCase):
         self.model.advance(weather, (np.array([-2.]), np.array([.5]), .35), np.array([np.inf]))
         self.assertGreater(self.model.frost[0], initial[0, 0] - C["thaw_rate"] * 3.8)
 
+    def test_geographic_station_coordinates_restore_eastern_hourly_inputs(self):
+        class Cursor:
+            def execute(self, query, **params):
+                self.params = params
+
+            def __iter__(self):
+                began = datetime(2019, 4, 11)
+                ended = datetime(3999, 12, 31)
+                yield "RIREZEKN", None, None, 27.357136, 56.47986194, began, ended
+                yield "RIDAGDA", None, None, 27.56, 56.107222, began, ended
+                yield "PIEDRUJA", 716396.29, 188658.26, 27.45192194, 55.79498694, began, ended
+                yield "INVALID", None, None, 56.4, 273.0, began, ended
+
+        start = datetime(2026, 12, 16, 12, tzinfo=UTC)
+        stations, versions = station_table(Cursor(), start, start + HOUR)
+        ids = {key.split("/")[0]: values for key, values in stations.items()}
+        self.assertNotIn("INVALID", ids)
+        np.testing.assert_allclose(ids["RIREZEKN"], (706734, 264556), atol=25)
+        np.testing.assert_allclose(ids["RIDAGDA"], (721360, 223725), atol=25)
+        self.assertEqual(ids["PIEDRUJA"], (716396.29, 188658.26))
+        for code, value in (("HTDRY", .4), ("HSNOW", 11), ("HPRAB", 0)):
+            source = dict(EG_GH_ID="RIREZEKN", EG_EL_ABBREVIATION=code, TIME="12:00", VAL16=value)
+            record, = unpack_hourly(source, 2026, 12, start, start + HOUR, versions, C)
+            self.assertEqual(record, ("2026.12.16 13:00:00", (code, "RIREZEKN/20190411000000"), value))
+
     def test_clidata_start_hour_mapping_and_flags(self):
         start = datetime(2026, 10, 25, 0, tzinfo=UTC)
         versions = {"ST": [("ST/version", start, start + timedelta(days=4))]}
@@ -138,6 +163,15 @@ class ThermalTest(unittest.TestCase):
             for key, values in fresh[1].items():
                 np.testing.assert_array_equal(advanced[1][key], values, err_msg=key)
 
+    def test_eastern_station_coverage_extends_only_when_needed(self):
+        for code in ("HSNOW", "HPRAB"):
+            with self.subTest(code=code):
+                limits = C["inputs"][code]
+                distance = np.array([[30., 60., 84.], [53., 83., 86.], [53., 86., 92.]])
+                inside, extended = coverage(distance, limits)
+                np.testing.assert_array_equal(inside, [[1, 1, 0], [1, 1, 0], [1, 0, 0]])
+                np.testing.assert_array_equal(extended, [0, 1, 1])
+
     def test_interpolation_assignment_and_grass_display_on_snow(self):
         config = deepcopy(C)
         config["kriging"]["min_stations"] = 2
@@ -149,7 +183,7 @@ class ThermalTest(unittest.TestCase):
         grid = WeatherGrid(xy, dict(zip(("A", "B"), xy)), config, mock_kriging)
         samples = {"A": 1.0, "B": 4.0}
         for code in ("HTDRY", "HPRAB"):
-            estimate, _, _, method = grid.interpolate(code, samples)
+            estimate, _, _, method, _ = grid.interpolate(code, samples)
             np.testing.assert_array_equal(method, [2, 2])
             np.testing.assert_array_equal(estimate, [4.5, 5.5])
         self.assertEqual(mock_kriging.predict.call_count, 2)

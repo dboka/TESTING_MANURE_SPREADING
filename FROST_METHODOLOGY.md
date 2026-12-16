@@ -20,11 +20,11 @@ HGRTT ir CLIDATA stundas vidējā augsnes virsmas temperatūra. Pārbaudītā ta
 
 Stundu perioda beigas ir CLIDATA `TIME` + 1 h UTC. Daugavpils HTDRY pārbaudē četrās vasaras un ziemas dienās katrā sakrita 23 no 23 vienā datumā salīdzināmajiem termiņiem ar LVĢMC publiskā termina definīciju. Modeļa atskaite un kalendāra grafiks ir `Europe/Riga`. TPT15A dienas beigām izmantota esošās kartes konvencija ar nākamās dienas 00.00 Rīgā. Diennakts vidējo nelieto attiecīgās dienas agrākajās stundās.
 
-No 2026. gada 1. augusta līdz 16. decembra 12.00 UTC no CLIDATA atlasīja 3301 stundas periodu ar vismaz vienu derīgu meteoroloģisko vērtību. HTDRY, HSNOW un HPRAB katram bija 31 atlasītās stacijas versija ar vērtībām, HMTHAV bija 10. Staciju sastāvs stundā mainās. Pirmais negatīvais HTDRY šajā atlasē bija 15. oktobrī 23.00 UTC. TPT15A rinda sākas 1. septembrī, un pirms tās modelis darbojas ar meteoroloģisko vēsturi.
+No 2026. gada 1. augusta līdz 16. decembra 12.00 UTC no CLIDATA atlasīja 3301 stundas periodu ar vismaz vienu derīgu meteoroloģisko vērtību. HTDRY bija 40 atlasītas staciju versijas ar vērtībām, HSNOW un HPRAB katram 34, HMTHAV 10. Staciju sastāvs stundā mainās. Pirmais negatīvais HTDRY šajā atlasē bija 15. oktobrī 23.00 UTC. TPT15A rinda sākas 1. septembrī, un pirms tās modelis darbojas ar meteoroloģisko vēsturi.
 
 ### Kvalitātes kontrole
 
-Izmanto ģeogrāfijas ierakstus Latvijā, kas bija spēkā novērojuma laikā. Testa stacijas izslēdz. Noraida vērtības ārpus kataloga robežām, izlaistus mērījumus un konfliktējošus dublikātus. Vienādus dublikātus sapludina. Stundas mērījumu noraida, ja dienas karodziņos FI vai FII ir `? R N X x #`. Tie norāda uz apšaubāmu, kļūdainu, izlaistu, nenosakāmu vai no nepilnas rindas iegūtu vērtību. HPRAB `T` ir nokrišņu pēdas, un modelis saglabā skaitlisko vērtību. `REGULAR` un rindas `VALIDATION` ir atšķirīgi metadati. Piemēram, operatīvajās rindās bieži ir `VALIDATION=N`, kas pats par sevi nav pamats anulēt visus tās mērījumus. Pārējās atzīmes, ieskaitot pārbaudes vai kvalitātes statusu, netiek interpretētas kā garantija.
+Izmanto ģeogrāfijas ierakstus Latvijā, kas bija spēkā novērojuma laikā. Ja trūkst derīga LKS-92 koordinātu pāra `GAUSS1/GAUSS2`, ģeogrāfisko garumu un platumu `GEOGR1/GEOGR2` pārveido no EPSG:4326 uz EPSG:3059. Tas aptver arī Rēzeknes `RIREZEKN` un Dagdas `RIDAGDA` operatīvos novērojumus. Testa stacijas izslēdz. Noraida vērtības ārpus kataloga robežām, izlaistus mērījumus un konfliktējošus dublikātus. Vienādus dublikātus sapludina. Stundas mērījumu noraida, ja dienas karodziņos FI vai FII ir `? R N X x #`. Tie norāda uz apšaubāmu, kļūdainu, izlaistu, nenosakāmu vai no nepilnas rindas iegūtu vērtību. HPRAB `T` ir nokrišņu pēdas, un modelis saglabā skaitlisko vērtību. `REGULAR` un rindas `VALIDATION` ir atšķirīgi metadati. Piemēram, operatīvajās rindās bieži ir `VALIDATION=N`, kas pats par sevi nav pamats anulēt visus tās mērījumus. Pārējās atzīmes, ieskaitot pārbaudes vai kvalitātes statusu, netiek interpretētas kā garantija.
 
 TPT15A kartes esošajā staciju produktā saglabāti individuālie FI un FII karodziņi jaunākajai pilnajai dienai. Termiskais modelis tai piemēro to pašu noraidīšanas sarakstu. Karodziņi `A E i` samazina attiecīgās stacijas ietekmi uz dienas korekcijas ticamību. Agrāko dienu publicētajā staciju vēsturē individuālo karodziņu nav. Visu dienu ticamības sākuma reizinātājs ir 0,75. Papildu 15 cm slānis saglabā esošā produkta attēlošanas metodi.
 
@@ -47,11 +47,13 @@ z*(s) = clip(k(s)ᵀα + f(s)ᵀβ, min(z), max(z))
 
 Te `z` ir derīgo staciju mērījumi, `F` ir staciju bāzes vērtību matrica, `d` ir Eiklīda attālums km, `r` ir eksponenciālais mērogs, `h` ir augstums m (režģī `h5`), un `cont` ir atsauces faila kontinentalitātes kovariāts. HTDRY izmanto `cont_tas` un 39,5 km. HPRAB izmanto `cont_pr` un 41,5 km. `α` un `β` ir krīginga lineārās sistēmas koeficienti. Pie fiksēta diapazona un nulles nugget viena pozitīva sill reizinātāja vērtība prognozi nemaina. Šeit lieto vienības kovariāciju. Ja visas derīgo staciju vērtības ir vienādas, krīginga aplēse ir tā pati konstante. Prognozi ierobežo ar krīgingā izmantoto staciju diapazonu.
 
-Krīgingu lieto ar vismaz 10 derīgām atsauces stacijām, pilnu astoņu kolonnu drifta rangu un sistēmas nosacītības skaitli līdz 10⁹. Šūnā vajag pilnus kovariātus un vismaz divas krīgingā iesaistītas stacijas parametra rādiusā. HTDRY rādiuss ir 100 km, HPRAB ir 70 km. Šie nosacījumi ierobežo operatīvo rezultātu ārpus pietiekama pārklājuma. Ja tie neizpildās vai krīginga sistēma nav atrisināma, attiecīgais rādītājs šūnā ir nepieejams.
+Krīgingu lieto ar vismaz 10 derīgām atsauces stacijām, pilnu astoņu kolonnu drifta rangu un sistēmas nosacītības skaitli līdz 10⁹. Šūnā vajag pilnus kovariātus un vismaz divas krīgingā iesaistītas stacijas parametra rādiusā. HTDRY rādiuss ir 100 km. HPRAB pamatrādiuss ir 70 km. Ja tajā ir mazāk par divām derīgām stacijām, HPRAB pārklājuma pārbaudi paplašina līdz 85 km. Šie nosacījumi ierobežo operatīvo rezultātu ārpus pietiekama pārklājuma. Ja tie neizpildās vai krīginga sistēma nav atrisināma, attiecīgais rādītājs šūnā ir nepieejams.
 
 ### IDW sniega segai, HMTHAV un 15 cm datiem
 
-HSNOW un HMTHAV interpolē ar IDW no ne vairāk kā piecām tuvākajām derīgajām stacijām. Vismaz divām stacijām jābūt rādiusā. HSNOW rādiuss ir 80 km, HMTHAV ir 75 km. Informatīvajai HMTHAV aplēsei lieto visas šādi pieejamās zāles temperatūras stacijas. Modeļa HMTHAV aplēsei atlasē atstāj tikai stacijas ar tajā pašā stundā derīgu `HSNOW=0`. Panelī tuvāko individuālo HMTHAV mērījumu nosaka pēc tā paša LKS-92 attāluma arī tad, ja IDW aplēsei rādiusā trūkst divu staciju.
+HSNOW un HMTHAV interpolē ar IDW no ne vairāk kā piecām tuvākajām derīgajām stacijām. Vismaz divām stacijām jābūt rādiusā. HSNOW pamatrādiuss ir 80 km. Ja tajā ir mazāk par divām derīgām stacijām, IDW atlasi paplašina līdz 85 km. HMTHAV rādiuss ir 75 km. Informatīvajai HMTHAV aplēsei lieto visas šādi pieejamās zāles temperatūras stacijas. Modeļa HMTHAV aplēsei atlasē atstāj tikai stacijas ar tajā pašā stundā derīgu `HSNOW=0`. Panelī tuvāko individuālo HMTHAV mērījumu nosaka pēc tā paša LKS-92 attāluma arī tad, ja IDW aplēsei rādiusā trūkst divu staciju.
+
+Paplašināto 85 km rādiusu pamato Ludzas austrumu malas gadījums, kur tuvākā derīgā HSNOW vai HPRAB stacija 16.12.2026. 13.00 UTC atradās līdz 54,1 km attālumā un otrā līdz 82,8 km. Šūnas panelī tiek norādīts, kad aplēsei vajadzīgs paplašinātais rādiuss.
 
 ```text
 qᵢ = max(dᵢ, 0,01 km)^−2
@@ -160,21 +162,21 @@ Ja nav aktuāla novērojuma vai gadās avota kļūda, publicētais produkts sagl
 
 ## Validācija un ierobežojumi
 
-Automatizētie testi aptver visas sešas kategorijas, 2 h siltuma impulsu, atkārtotu sasalšanu, snigšanu un sablīvēšanos bez aktīvas kušanas, nokrišņu trūkumu, HMTHAV izolēšanu zem sniega, novecojušu 15 cm temperatūru, CLIDATA stundu un filtru konvenciju, kontrolpunkta un pilnas pārrēķināšanas sakritību pēc stundas labojuma. Pārbaudes aptver arī parametru piesaisti interpolācijas metodēm un HMTHAV redzamību pie sniega. 2026. gada 11. decembra 18.00 UTC pārbaudē izmantoja 27 stacijas un astoņas šūnas. Salīdzinājumā ar atsauces R `gstat` krīgingu lielākā atšķirība bija 0,000002 °C HTDRY un 0,000001 mm HPRAB. Augsnes temperatūrai lieto stacijas izslēgšanas RMSE.
+Automatizētie testi aptver visas sešas kategorijas, 2 h siltuma impulsu, atkārtotu sasalšanu, snigšanu un sablīvēšanos bez aktīvas kušanas, nokrišņu trūkumu, HMTHAV izolēšanu zem sniega, novecojušu 15 cm temperatūru, CLIDATA stundu un filtru konvenciju, kontrolpunkta un pilnas pārrēķināšanas sakritību pēc stundas labojuma. Pārbaudes aptver arī parametru piesaisti interpolācijas metodēm un HMTHAV redzamību pie sniega. Austrumlatvijas regresijas pārbaude aptver CLIDATA ģeogrāfisko koordinātu transformāciju un paplašināto rādiusu. Sākotnējā 2026. gada 11. decembra 18.00 UTC krīginga salīdzinājumā izmantoja 27 stacijas un astoņas šūnas. Salīdzinājumā ar atsauces R `gstat` krīgingu lielākā atšķirība bija 0,000002 °C HTDRY un 0,000001 mm HPRAB. Augsnes temperatūrai lieto stacijas izslēgšanas RMSE.
 
 Vēsturisko gadījumu pārbaudē ar LVĢMC novērojumiem salīdzināja 2026. gada 25.–27. novembra sala sākšanos, 3. decembra atkusni, atkārtotu sasalšanu no 8. decembra, snigšanu 11.–12. decembrī un kušanu 16. decembrī. Precīzi rezultāti redzami zemāk. TPT15A krusteniskās pārbaudes kļūda piemēra dienās bija ap 0,45–1,69 °C. Tā vērtē temperatūras interpolāciju pie stacijām. Tā nesniedz sasaluma kategoriju precizitāti.
 
 | UTC termiņš | Šūna | Pārbaudītā epizode | Modeļa rezultāts |
 | --- | ---: | --- | --- |
-| 25.11.2026. 18.00 | 1845 | Gaisa temperatūra −0,56 °C, sniega praktiski nav | 2. Sasalst, F=7,73 °C·h un virskārtā ir aukstuma signāls |
-| 27.11.2026. 18.00 | 1845 | Turpinās sals, gaisa temperatūra −2,89 °C | 3. Sasalusi, F=123,75 °C·h |
-| 03.12.2026. 18.00 | 1845 | Gaisa temperatūra 2,12 °C, 15 cm −0,10 °C | 4. Daļēji atkususi, F=545,01 un J=12,92 °C·h |
-| 08.12.2026. 17.00 | 1845 | Gaisa temperatūra atkal −1,15 °C | 3. Sasalusi, F=475,50 °C·h |
-| 11.12.2026. 18.00 | 1845 | Sniega sega 9,00 cm, pieaugums 8,00 cm, 24 h nokrišņi 10,17 mm | 3. Sasalusi, kušanas klase neaktivizējas |
+| 25.11.2026. 18.00 | 1845 | Gaisa temperatūra −0,53 °C, sniega praktiski nav | 2. Sasalst, F=8,88 °C·h un virskārtā ir aukstuma signāls |
+| 27.11.2026. 18.00 | 1845 | Turpinās sals, gaisa temperatūra −3,02 °C | 3. Sasalusi, F=126,85 °C·h |
+| 03.12.2026. 18.00 | 1845 | Gaisa temperatūra 2,18 °C, 15 cm −0,10 °C | 4. Daļēji atkususi, F=556,29 un J=13,41 °C·h |
+| 08.12.2026. 17.00 | 1845 | Gaisa temperatūra atkal −1,07 °C | 3. Sasalusi, F=488,92 °C·h |
+| 11.12.2026. 18.00 | 1845 | Sniega sega 9,00 cm, pieaugums 8,00 cm, 24 h nokrišņi 9,23 mm | 3. Sasalusi, kušanas klase neaktivizējas |
 | 16.12.2026. 12.00 | 22788 | Gaisa temperatūra 3,31 °C, sega sarukusi par 3,00 cm | 5. Aktīva kušana, M₂₄=19,14 °C·h. Neatkarīgā klase 4 |
-| 16.12.2026. 12.00 | 17214 | Sega izzudusi, gaisa temperatūra 6,82 °C | 5. Aktīva kušana, M₂₄=79,04 °C·h. Neatkarīgā klase 1 |
+| 16.12.2026. 12.00 | 17214 | Sega izzudusi, gaisa temperatūra 6,74 °C | 5. Aktīva kušana, M₂₄=79,91 °C·h. Neatkarīgā klase 1 |
 
-Pēc interpolācijas metožu precizēšanas 16.12.2026. 13.00 UTC kartē bija 274, 0, 15 934, 28 688, 17 443 un 2240 šūnas attiecīgi 1.–6. kategorijā. Skaitļi ir konkrētā atkārtojuma izvade, un tie var mainīties pēc CLIDATA labojumiem.
+Pēc staciju koordinātu un pārklājuma labojuma 16.12.2026. 13.00 UTC kartē bija 267, 0, 18 315, 28 687, 17 310 un 0 šūnu attiecīgi 1.–6. kategorijā. Ludzas novadā visas 2414 šūnas saņēma termiskā stāvokļa aplēsi. Sniega segai 85 km rādiuss bija vajadzīgs 12 šūnās, nokrišņiem 238 šūnās. Skaitļi ir konkrētā atkārtojuma izvade, un tie var mainīties pēc CLIDATA labojumiem.
 
 Kategorijas sistemātiski jāvalidē pret neatkarīgiem lauka sasaluma dziļuma vai virskārtas fāzes novērojumiem, 15 cm temperatūru atstājot atsevišķi kalibrēšanai un pārbaudei. Ieteicamais dizains ir telpiski izlaistas stacijas un sezonāli atdalīti gadi, ar kategoriju sajaukuma matricu, katras klases precision/recall, atkušņa sākuma laika kļūdu un jūtības analīzi sliekšņiem. Aktīvu kušanu pārbaudītu pret vietas sniega dziļuma un sniega ūdens ekvivalenta secību, ja ir pieejama. Šādu neatkarīgu mērījumu kopu šajā ieviešanas posmā neizmantoja. Skaitļus par sasaluma klasifikācijas precizitāti ziņot nevar. Atšķirīga augsne, augu sega, vējš, topogrāfija, izkliedes lauka mikroreljefs un ļoti lokāli nokrišņi ierobežo vienas šūnas interpretāciju.
 

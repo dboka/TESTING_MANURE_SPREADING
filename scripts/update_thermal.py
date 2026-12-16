@@ -67,45 +67,47 @@ class WeatherGrid:
         distance = self.distances[:, available]
         nearest = np.argsort(distance, axis=1, kind="stable")[:, :c["max_neighbors"]]
         distances = np.take_along_axis(distance, nearest, axis=1)
-        inside = distances <= limits["radius_km"]
+        inside, extended = coverage(distances, limits)
         count = inside.sum(axis=1)
         weights = np.where(inside, np.maximum(distances, c["distance_floor_km"]) ** -c["idw_power"], 0)
         weights /= np.where(count > 0, weights.sum(axis=1), 1)[:, None]
-        return nearest, weights, distances[:, 0].copy(), count.astype(np.uint8)
+        return nearest, weights, distances[:, 0].copy(), count.astype(np.uint8), extended
 
     def interpolate(self, code, measurements):
         if not measurements:
             size = self.targets
             return (np.full(size, np.nan, np.float32), np.full(size, np.inf, np.float32),
-                    np.zeros(size, np.uint8), np.zeros(size, np.uint8))
+                    np.zeros(size, np.uint8), np.zeros(size, np.uint8), np.zeros(size, dtype=bool))
         ids = sorted(measurements)
         available = tuple(self.index[i] for i in ids)
         values = np.asarray([measurements[i] for i in ids], dtype=np.float64)
         if code in self.config["kriging"]["families"]:
             return self.interpolate_kriging(code, available, values)
-        nearest, weights, distances, count = self.weights(code, available)
+        nearest, weights, distances, count, extended = self.weights(code, available)
         interpolated = (weights * values[nearest]).sum(axis=1).astype(np.float32)
         interpolated[count < self.config["inputs"][code]["min_stations"]] = np.nan
         method = np.where(np.isfinite(interpolated), 1, 0).astype(np.uint8)
-        return interpolated, distances, count, method
+        return interpolated, distances, count, method, extended & np.isfinite(interpolated)
 
     def interpolate_kriging(self, code, available, values):
         limits = self.config["inputs"][code]
         result = np.full(self.targets, np.nan, np.float32)
         distances = np.full(self.targets, np.inf, np.float32)
         count = np.zeros(self.targets, np.uint8)
+        extended = np.zeros(self.targets, dtype=bool)
         if self.kriging:
             family, eligible, used, distance_matrix = self.uk_geometry(code, available)
             if len(used):
                 distances = distance_matrix.min(axis=1)
-                count = (distance_matrix <= limits["radius_km"]).sum(axis=1).astype(np.uint8)
+                inside, extended = coverage(distance_matrix, limits)
+                count = inside.sum(axis=1).astype(np.uint8)
                 if len(used) >= self.config["kriging"]["min_stations"]:
                     prediction = self.kriging.predict(family, used, self.reference, values[eligible], distance_matrix)
                     if prediction is not None:
                         supported = (count >= limits["min_stations"]) & ~self.kriging.incomplete[family]
                         result[supported] = prediction[supported]
         method = np.where(np.isfinite(result), 2, 0).astype(np.uint8)
-        return result, distances, count, method
+        return result, distances, count, method, extended & np.isfinite(result)
 
     def grass_display(self, observations):
         stations = {ident: value for (code, ident), value in observations.items() if code == "HMTHAV"}
@@ -126,6 +128,14 @@ class WeatherGrid:
         grouped["HMTHAV"] = {ident: value for ident, value in grouped["HMTHAV"].items()
                              if grouped["HSNOW"].get(ident, np.inf) <= limit}
         return tuple(self.interpolate(code, grouped[code]) for code in CODES)
+
+
+def coverage(distances, limits):
+    inside = distances <= limits["radius_km"]
+    if "extended_radius_km" not in limits:
+        return inside, np.zeros(len(distances), dtype=bool)
+    extended = inside.sum(axis=1) < limits["min_stations"]
+    return np.where(extended[:, None], distances <= limits["extended_radius_km"], inside), extended
 
 
 class DeepGrid:
@@ -241,7 +251,7 @@ def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payl
         label = stamp.strftime(CSV_TIME)
         observations = hours.get(label, {})
         weather = weather_grid.hour(observations)
-        fields = tuple(field for field, _, _, _ in weather)
+        fields = tuple(field for field, *_ in weather)
         air, snow, precipitation, model_grass = fields
         if stamp >= start:
             deep, deep_meta = deep_grid.hour(stamp)
@@ -267,10 +277,12 @@ def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payl
                    grass_model=np.where(grass_weight > 0, model_grass, np.nan), grass_weight=grass_weight,
                    boundary=boundary, insulation=1 - transmission, soil_weight=soil_weight,
                    gradient=boundary - soil, soil_distance=deep_distance)
-    for (_, distance, count, method), name in zip((*weather[:3], grass_weather), ("air", "snow", "rain", "grass")):
+    for (_, distance, count, method, extended), name in zip((*weather[:3], grass_weather), ("air", "snow", "rain", "grass")):
         metrics[f"{name}_distance"] = np.where(count > 0, distance, np.nan)
         metrics[f"{name}_stations"] = count
         metrics[f"{name}_method"] = method
+        if name in ("snow", "rain"):
+            metrics[f"{name}_extended"] = extended
     classes = base64.b64encode(np.stack((category, independent)).tobytes()).decode("ascii")
     metadata = {
         "version": config["version"], "layout": layout, "cell_count": len(ids),

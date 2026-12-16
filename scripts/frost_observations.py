@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
 import oracledb
+from pyproj import Transformer
 
 from update_frost import load_credentials
 
@@ -19,17 +20,26 @@ UTC = timezone.utc
 
 def station_table(cursor, start, stop):
     cursor.execute("""
-        SELECT GH_ID, GAUSS1, GAUSS2, BEGIN_DATE, END_DATE
+        SELECT GH_ID, GAUSS1, GAUSS2, GEOGR1, GEOGR2, BEGIN_DATE, END_DATE
         FROM CLIDATA.GEOGRAPHY
-        WHERE COUNTRY='Latvija' AND GAUSS1 IS NOT NULL AND GAUSS2 IS NOT NULL
+        WHERE COUNTRY='Latvija'
+          AND ((GAUSS1 IS NOT NULL AND GAUSS2 IS NOT NULL)
+               OR (GEOGR1 IS NOT NULL AND GEOGR2 IS NOT NULL))
           AND BEGIN_DATE <= :last_hour AND END_DATE >= :first_hour
         ORDER BY GH_ID, BEGIN_DATE
     """, first_hour=start.replace(tzinfo=None), last_hour=stop.replace(tzinfo=None))
     stations = {}
     versions = defaultdict(list)
-    for ident, x, y, began, ended in cursor:
+    project = Transformer.from_crs(4326, 3059, always_xy=True)
+    for ident, x, y, lon, lat, began, ended in cursor:
         ident = ident.strip()
-        if ident.startswith("TEST") or not all(math.isfinite(v) for v in (x, y)):
+        if ident.startswith("TEST"):
+            continue
+        if not all(value is not None and math.isfinite(value) for value in (x, y)):
+            if (lon is None or lat is None or not -180 <= lon <= 180 or not -90 <= lat <= 90):
+                continue
+            x, y = project.transform(lon, lat)
+        if not all(math.isfinite(value) for value in (x, y)):
             continue
         key = f"{ident}/{began:%Y%m%d%H%M%S}"
         stations[key] = (float(x), float(y))

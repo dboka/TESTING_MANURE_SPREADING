@@ -2,6 +2,9 @@ name: KIRI operational update
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "35 0,6,12,18 * * *"
+      timezone: Europe/Riga
 
 permissions:
   contents: write

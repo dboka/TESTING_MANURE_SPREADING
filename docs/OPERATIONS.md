@@ -2,9 +2,9 @@
 
 ## Architecture
 
-`.github/workflows/operations.yml` is the only operational workflow. Its four
-daily Riga schedule is enabled after the hosted publication pilot; it also
-supports manual dispatch. One concurrency group serializes
+`.github/workflows/operations.yml` is the only operational workflow. It runs
+at 00:35, 06:35, 12:35 and 18:35 in `Europe/Riga`, including daylight saving
+changes, and supports manual dispatch. One concurrency group serializes
 all runs. A run checks five sources independently, validates the combined
 display data, captures the local time slot, audits public files, builds one
 Pages artifact, commits validated data, and deploys that artifact once.
@@ -87,7 +87,7 @@ be rolled back, restore the previous validated data commit on `main` and
 dispatch the workflow; Pages will be rebuilt from that state. Keep the
 snapshot objects referenced by the archive index when pruning old data.
 
-The operational schedule is enabled only after local tests, a public-source
-run, the public audit, a Pages build, and a successful manual GitHub Actions
-pilot. GitHub scheduled events can be delayed; the map's timestamps are the
+The operational schedule was enabled after local tests, a public-source run,
+the public audit, a Pages build, and a successful manual GitHub Actions pilot.
+GitHub scheduled events can be delayed; the map's timestamps are the
 authoritative record of what was actually checked and published.

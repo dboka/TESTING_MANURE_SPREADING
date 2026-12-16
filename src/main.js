@@ -57,6 +57,7 @@ const frostDate = document.querySelector("#frostDate");
 const frostStations = document.querySelector("#frostStations");
 const status = document.querySelector("#status");
 const operationsSummary = document.querySelector("#operationsSummary");
+const operationsWorkflow = document.querySelector("#operationsWorkflow");
 const operationsDatasets = document.querySelector("#operationsDatasets");
 const riskView = document.querySelector("#riskView");
 const whyView = document.querySelector("#whyView");
@@ -171,9 +172,9 @@ async function loadOperationalStatus() {
       const value = document.createElement("strong");
       title.textContent = label;
       value.textContent = state?.source_time_utc
-        ? `${operationStamp.format(new Date(state.source_time_utc))}${state.fresh ? "" : " · novecojis"}${state.ok === false ? " · kļūda" : ""}`
+        ? `${operationStamp.format(new Date(state.source_time_utc))}${state.fresh ? "" : " · novecojis"}${state.ok === false ? " · kļūda" : state.ok === null ? " · nav tiešās piekļuves" : ""}`
         : "Nav datu";
-      if (!state?.fresh || state?.ok === false) value.classList.add("stale");
+      if (!state?.fresh || state?.ok !== true) value.classList.add("stale");
       row.append(title, value);
       return row;
     }), (() => {
@@ -187,6 +188,23 @@ async function loadOperationalStatus() {
     })());
   } catch (error) {
     operationsSummary.textContent = `Atjaunošanas statuss nav pieejams: ${error.message}`;
+  }
+}
+
+async function loadWorkflowStatus() {
+  try {
+    const response = await fetch("https://api.github.com/repos/dboka/TESTING_MANURE_SPREADING/actions/workflows/operations.yml/runs?per_page=1", { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const run = (await response.json()).workflow_runs?.[0];
+    if (!run) return;
+    const state = run.status === "completed"
+      ? run.conclusion === "success" ? "veiksmīga" : "neizdevās"
+      : "notiek";
+    operationsWorkflow.textContent = `GitHub darbplūsma: ${state} · ${operationStamp.format(new Date(run.created_at))}`;
+    operationsWorkflow.href = run.html_url;
+    operationsWorkflow.classList.toggle("stale", run.status === "completed" && run.conclusion !== "success");
+  } catch (_) {
+    operationsWorkflow.textContent = "Skatīt GitHub darbplūsmas statusu";
   }
 }
 
@@ -1456,7 +1474,9 @@ async function start() {
 
 start();
 loadOperationalStatus();
+loadWorkflowStatus();
 setInterval(loadOperationalStatus, 10 * 60_000);
+setInterval(loadWorkflowStatus, 10 * 60_000);
 loadArchiveIndex().catch(() => { snapshotSelect.disabled = true; });
 loadRasterLayers();
 loadWaterLayer();

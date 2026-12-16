@@ -59,11 +59,12 @@ jobs:
       - name: Validate risk and archive rules
         run: |
           python scripts/test_operational.py
+          python scripts/test_frost_model.py
           python scripts/test_update_precipitation.py
           node scripts/test_risk_parity.js
       - name: Stage and audit public data
         run: |
-          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/frost data/risk_history data/forecast_history data/operational data/nightly
+          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/risk_history data/forecast_history data/operational data/nightly
           python scripts/audit_public.py
           git diff --cached --check
       - name: Build one complete Pages artifact

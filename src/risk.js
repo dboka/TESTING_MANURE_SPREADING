@@ -110,6 +110,24 @@
     return combine(base.cell_id, base.forecast_hour_utc, models, reasons);
   }
 
+  function withThermal(base, observation, labels, now = new Date()) {
+    const models = { ...base.models };
+    const reasons = [...base.reasons];
+    const isFuture = base.forecast_hour_utc && Date.parse(base.forecast_hour_utc) >
+      Math.floor(now.getTime() / hourMs) * hourMs;
+    const state = isFuture ? 6 : observation.independent;
+    const frost = { status: state === 3 ? "restriction" : state === 2 || state === 4 ? "warning"
+      : state === 1 ? "clear" : "unavailable",
+      label: isFuture ? "Nākotnes stundai prognozes nav" : labels[observation.category],
+      value: null, data_time_utc: isFuture ? null : observation.data_time_utc };
+    if (frost.status === "restriction" || frost.status === "warning") {
+      reasons.unshift({ model: "frost", title: "Augsnes termiskais stāvoklis",
+        detail: `${labels[state]}. Meteoroloģiska aplēse. Pārbaudi faktisko augsnes stāvokli laukā.` });
+    }
+    models.frost = frost;
+    return combine(base.cell_id, base.forecast_hour_utc, models, reasons);
+  }
+
   function frostColorBin(valueMilli) {
     if (!Number.isInteger(valueMilli)) return 0;
     if (valueMilli < -2000) return 1;
@@ -118,7 +136,7 @@
     return 4;
   }
 
-  const api = { evaluatePoint, withFrost, frostColorBin, combine, labels, bins };
+  const api = { evaluatePoint, withFrost, withThermal, frostColorBin, combine, labels, bins };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.KiriRisk = api;
 })();

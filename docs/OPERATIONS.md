@@ -24,7 +24,8 @@ artifact and the immutable archive.
 | LVĢMC precipitation | `scripts/update_precipitation.py` | Complete 24/48/72/120 h totals, 0.1 mm |
 | H SAF H28 | `scripts/update_hsaf_h28.py` | Complete NetCDF passes, flags and land cover; relative saturation % |
 | ECMWF IFS | `scripts/update_ifs.py` | Complete 25 step 0–72 h cycle; 0.1 volumetric % |
-| 15 cm soil temperature | Retained product; `scripts/update_frost.py` available for authorized backfill | Six station daily observation, IDW power 2, 0.001 °C; no hosted feed |
+| Soil thermal state | `scripts/publish_thermal_local.py` on the authorized workstation | Hourly CLIDATA, empirical six-category classification and durable checkpoint |
+| 15 cm soil temperature | `scripts/update_frost.py` on the same workstation | Six station daily observation, IDW power 2, 0.001 °C |
 | In situ moisture | None yet | No sensors installed; explicitly unavailable |
 
 Snow, precipitation and frost use the existing 64,579 cell KIRI decision grid.
@@ -40,11 +41,12 @@ success state appear in `data/operational/status.json` and on the map.
 
 The workflow uses repository secrets `HSAF_USER` and `HSAF_PASSWORD`. Secrets
 are injected into the runner environment; they are absent from this repository
-and from clones. The hosted runner cannot reach CLIDATA, so the public workflow
-retains the last valid frost assessment and marks frost unavailable or stale.
-The map stays conservative as that assessment ages. The local PC is not used by
-the public workflow. Existing Windows tasks can continue serving the separate
-localhost map.
+and from clones. A workstation task reads CLIDATA and pushes only derived files to `main` at
+the four Riga slots. It reads access settings from the existing local configuration.
+The GitHub runner refreshes the derived files from `main` before capturing a
+slot. It retains the last valid product and reports stale or missing data if
+the workstation is offline. The workstation uses the existing local interpolation
+files associated with `kartes_funkcija_2_0.R`. See [Frost methodology](../FROST_METHODOLOGY.md).
 
 Python packages are pinned by compatible major ranges in
 `requirements-public.txt`; Python 3.12 and the GitHub hosted Ubuntu runner
@@ -79,8 +81,8 @@ source time and stale or failed state, plus the latest GitHub workflow run.
 The workflow logs each source attempt as a JSON line with duration and outcome.
 Each available source gets one retry after a short delay. A failed run or an
 unexpected source failure opens or updates the GitHub issue
-`KIRI operational update needs attention`; recovery closes it. The known
-unavailable CLIDATA feed stays visible on the map without repeat alerts.
+`KIRI operational update needs attention`; recovery closes it. A delayed workstation frost feed is shown in operational status and participates
+in the existing backup-slot gate.
 
 To retry, dispatch **KIRI operational update** from GitHub Actions. The same
 slot will not duplicate its snapshot. Inspect `data/operational/status.json`

@@ -125,3 +125,16 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px
   .status { top: auto; bottom: 10px; left: 10px; right: auto; }
   .leaflet-top.leaflet-right { top: 114px; right: 8px; }
 }
+.thermal-legend span:nth-child(1) i { background: #248653; }
+.thermal-legend span:nth-child(2) i { background: #85c9eb; }
+.thermal-legend span:nth-child(3) i { background: #1d4188; }
+.thermal-legend span:nth-child(4) i { background: #f5cf4a; }
+.thermal-legend span:nth-child(5) i { background: #c9312f; }
+.thermal-legend span:nth-child(6) i { background: #7c858d; }
+.thermal-cell p, .thermal-cell details { font-size: .79rem; }
+.thermal-cell p { margin: 5px 0; }
+.thermal-cell details { margin-top: 8px; }
+.thermal-cell summary { cursor: pointer; font-weight: 650; }
+.thermal-cell dl { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 5px 10px; }
+.thermal-cell dd { margin: 0; text-align: right; }
+@media (min-width: 760px) { .thermal-active .info { left: 330px; } }

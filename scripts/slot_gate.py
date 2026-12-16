@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from operational import OPERATIONAL, parse, slot_for
 
 
-AVAILABLE = ("snow", "precipitation", "hsaf_h28", "ifs")
+AVAILABLE = ("snow", "precipitation", "hsaf_h28", "ifs", "thermal")
 
 
 def should_run(now: datetime, event: str, status: dict) -> tuple[bool, str]:

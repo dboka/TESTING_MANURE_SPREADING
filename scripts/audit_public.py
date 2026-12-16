@@ -26,6 +26,10 @@ EXACT = {
     "scripts/operational.py", "scripts/slot_gate.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
     "scripts/test_operational.py",
     "scripts/test_risk_parity.js",
+    "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",
+    "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/publish_thermal_local.py",
+    "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
+    "data/thermal/checkpoint.npz", "data/thermal/metrics.bin.gz",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
             "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",

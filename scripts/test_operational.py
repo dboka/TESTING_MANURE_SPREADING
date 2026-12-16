@@ -23,7 +23,7 @@ class OperationalTest(unittest.TestCase):
         status = {"slot_local": "2026-12-16T12:35+02:00",
                   "validated_at_utc": "2026-12-16T10:40:00Z",
                   "datasets": {name: {"ok": True, "fresh": True} for name in
-                               ("snow", "precipitation", "hsaf_h28", "ifs")}}
+                               ("snow", "precipitation", "hsaf_h28", "ifs", "thermal")}}
         self.assertFalse(should_run(now, "schedule", status)[0])
         status["datasets"]["ifs"]["ok"] = False
         self.assertTrue(should_run(now, "schedule", status)[0])

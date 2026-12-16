@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import gzip
 import hashlib
 import io
@@ -98,6 +99,32 @@ def run_source(name: str, script: str, attempts: int = 2) -> dict:
     return {"ok": False, "attempted_at_utc": iso(started), "attempts": attempts, "message": message}
 
 
+def sync_thermal_feed(slot):
+    """Read the workstation's derived publication from main within the normal slot."""
+    attempted = datetime.now(timezone.utc)
+    ready = False
+    message = "Derived thermal assessment has not arrived for this Riga slot"
+    hosted = os.getenv("GITHUB_ACTIONS") == "true"
+    for attempt in range(3 if hosted else 1):
+        try:
+            if hosted:
+                subprocess.run(["git", "fetch", "--quiet", "origin", "main"], cwd=ROOT,
+                               check=True, capture_output=True, timeout=60)
+                subprocess.run(["git", "restore", "--source=FETCH_HEAD", "--worktree", "--",
+                                "data/thermal", "data/frost/latest.json", "data/frost/stations.json",
+                                "data/frost/history"], cwd=ROOT, check=True, capture_output=True)
+            data = json.loads((DATA / "thermal/latest.json").read_text(encoding="utf-8"))
+            ready = parse(data["generated_at_utc"]) >= slot.astimezone(timezone.utc)
+            if ready:
+                message = "Derived CLIDATA assessment received from workstation"
+                break
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+            message = "Derived workstation assessment could not be read"
+        if hosted and attempt < 2:
+            time.sleep(20)
+    return {"ok": ready, "attempted_at_utc": iso(attempted), "attempts": attempt + 1, "message": message}
+
+
 def validate(now: datetime) -> tuple[dict, dict]:
     products = {name: json.loads(path.read_text(encoding="utf-8"))
                 for name, (_, path) in SOURCES.items()}
@@ -135,6 +162,18 @@ def validate(now: datetime) -> tuple[dict, dict]:
         age = (now - parse(stamp)).total_seconds() / 3600
         freshness[name] = {"source_time_utc": stamp, "age_hours": round(max(0, age), 2),
                            "fresh": -1 <= age <= FRESH_HOURS[name], "threshold_hours": FRESH_HOURS[name]}
+    thermal_path = DATA / "thermal/latest.json"
+    if thermal_path.is_file():
+        thermal = json.loads(thermal_path.read_text(encoding="utf-8"))
+        classes = base64.b64decode(thermal["classes"], validate=True)
+        if (thermal["cell_count"] != len(geometry["cells"]) or len(classes) != 2 * len(geometry["cells"])
+                or thermal["layout"] != snow["point_layout_hash"] or not set(classes) <= set(range(1, 7))):
+            raise ValueError("Invalid thermal classification grid")
+        age = (now - parse(thermal["data_time_utc"])).total_seconds() / 3600
+        freshness["thermal"] = {"source_time_utc": thermal["data_time_utc"], "age_hours": round(age, 2),
+                                "fresh": 0 <= age < thermal["stale_after_hours"],
+                                "threshold_hours": thermal["stale_after_hours"]}
+        products["thermal"] = thermal
     return {**products, "config": config, "stations": stations, "geometry": geometry}, freshness
 
 
@@ -148,6 +187,10 @@ def risk_bins(products: dict, captured: datetime) -> tuple[bytes, str | None, di
     snow_valid = index is not None and -1 <= snow_age <= config["stale_after_hours"]
     frost_valid = -1 <= frost_age <= frost["stale_after_hours"]
     frost_index = {ident: i for i, ident in enumerate(frost["cell_ids"])}
+    thermal = products.get("thermal")
+    if thermal:
+        age = (captured - parse(thermal["data_time_utc"])).total_seconds() / 3600
+        states = base64.b64decode(thermal["classes"])[len(geometry["cells"]):] if 0 <= age < thermal["stale_after_hours"] else None
     threshold = round(config["warning_threshold_cm"] * 10)
     bins = bytearray(len(geometry["cells"]))
     counts = {"restriction": 0, "warning": 0, "insufficient": 0}
@@ -164,9 +207,13 @@ def risk_bins(products: dict, captured: datetime) -> tuple[bytes, str | None, di
                 snow_bin = 2
             elif any(v > 0 for v in point[index + 1:index + 60]):
                 snow_bin = 2
-        temperature = frost["values_milli"][frost_index[cell[0]]] if frost_valid else None
-        result = 1 if snow_bin == 1 or temperature is not None and temperature < 0 else \
-                 2 if snow_bin == 2 else 4
+        if thermal:
+            state = states[offset] if states else 6
+            frost_bin = 1 if state == 3 else 2 if state in (2, 4) else 0
+        else:
+            temperature = frost["values_milli"][frost_index[cell[0]]] if frost_valid else None
+            frost_bin = 1 if temperature is not None and temperature < 0 else 0
+        result = 1 if 1 in (snow_bin, frost_bin) else 2 if 2 in (snow_bin, frost_bin) else 4
         bins[offset] = result
         counts[{1: "restriction", 2: "warning", 4: "insufficient"}[result]] += 1
     return bytes(bins), hour if index is not None else None, counts
@@ -204,6 +251,10 @@ def capture(slot: datetime, now: datetime, products: dict, freshness: dict, outc
             stable.pop("generated_at_utc", None)
             raw = json.dumps(stable, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         objects[name] = store_object(name, raw)
+    if products.get("thermal"):
+        thermal = {key: value for key, value in products["thermal"].items()
+                   if key not in {"metrics", "metrics_sha256"}}
+        objects["thermal"] = store_object("thermal", json.dumps(thermal, separators=(",", ":")).encode())
     objects["snow_config"] = store_object("snow_config", (DATA / "snow/config.json").read_bytes())
     objects["ifs_grid"] = store_object("ifs_grid", (DATA / "ifs/grid.json").read_bytes())
     objects["hsaf_current"] = store_object("hsaf_current", (DATA / "hsaf/current.bin").read_bytes())
@@ -214,7 +265,8 @@ def capture(slot: datetime, now: datetime, products: dict, freshness: dict, outc
         "date": slot.date().isoformat(), "slot_local": slot.isoformat(timespec="minutes"),
         "captured_at_utc": iso(now), "forecast_hour_utc": hour,
         "grid_layout_hash": products["snow"]["point_layout_hash"], "cell_count": len(bins),
-        "risk_counts": counts, "risk_method": "KiriRisk snow and IDW frost; moisture unassessed",
+        "risk_counts": counts, "risk_method": "KiriRisk snow and empirical thermal state; moisture unassessed" if products.get("thermal")
+                       else "KiriRisk snow and IDW frost; moisture unassessed",
         "processing": {"frost_generated_at_utc": products["frost"].get("generated_at_utc"),
                        "frost_method": products["frost"].get("method"),
                        "snow_threshold_cm": products["config"]["warning_threshold_cm"]},
@@ -254,10 +306,15 @@ def main() -> int:
         for name, (script, _) in SOURCES.items():
             if name == "frost":
                 outcomes[name] = {"ok": None, "attempted_at_utc": iso(now), "attempts": 0,
-                                  "message": "No hosted CLIDATA feed configured; retained last valid frost assessment"}
+                                  "message": "Daily soil temperature supplied by the workstation with CLIDATA access"}
                 continue
             outcomes[name] = run_source(name, script)
         # No installed in situ feed exists yet. The status is explicit and cannot imply zero risk.
+    if args.offline:
+        outcomes["thermal"] = {"ok": None, "attempted_at_utc": iso(now), "attempts": 0,
+                               "message": "Offline validation; retained thermal data"}
+    else:
+        outcomes["thermal"] = sync_thermal_feed(slot)
     outcomes["insitu"] = {"ok": None, "attempted_at_utc": iso(now), "attempts": 0,
                           "message": "No in situ soil-moisture feed configured"}
     products, freshness = validate(now)
@@ -268,12 +325,11 @@ def main() -> int:
     status = {"version": 1, "validated_at_utc": iso(now), "slot_local": slot.isoformat(timespec="minutes"),
               "next_check_utc": iso(next_slot(slot_for(now))), "snapshot_id": manifest["id"],
               "snapshot_created": created, "datasets": {
-                  name: {**freshness[name], **outcomes[name]} for name in FRESH_HOURS},
+                  name: {**freshness[name], **outcomes[name]} for name in freshness},
               "insitu": outcomes["insitu"],
               "workflow_state": "validation" if args.offline else "degraded" if
-              outcomes["frost"]["ok"] is not True or
               any(result.get("ok") is False for result in outcomes.values()) or
-              any(not item["fresh"] for item in freshness.values()) else "ready",
+              any(not item["fresh"] for name, item in freshness.items() if name != "frost") else "ready",
               "previous_validated_at_utc": previous.get("validated_at_utc")}
     write_json(previous_path, status)
     write_json(DATA / "nightly/status.json", {"updated_at_utc": iso(now), "products": outcomes})

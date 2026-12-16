@@ -5,6 +5,8 @@
     "rgba(56,94,179,.86)", "rgba(34,56,117,.9)"];
   const riskColors = [null, "rgba(199,56,51,.82)", "rgba(240,133,41,.82)",
     "rgba(217,237,219,.78)", "rgba(145,158,158,.72)"];
+  const thermalColors = [null, "rgba(36,134,83,.86)", "rgba(133,201,235,.87)",
+    "rgba(29,65,136,.91)", "rgba(245,207,74,.86)", "rgba(201,49,47,.90)", "rgba(124,133,141,.81)"];
   const frostColors = [null, "rgba(41,69,143,.84)", "rgba(99,176,217,.82)",
     "rgba(240,232,179,.76)", "rgba(240,184,105,.74)"];
   const moistureColors = [null, "rgba(232,222,170,.82)", "rgba(153,205,177,.82)",
@@ -118,9 +120,10 @@
           path.closePath();
           visible++;
         }
-        for (let bin = 1; !ifsOverview && bin <= (["moisture", "ifs"].includes(this.options.mode) ? 5 : 4); bin++) {
+        for (let bin = 1; !ifsOverview && bin <= (this.options.mode === "thermal" ? 6 : ["moisture", "ifs"].includes(this.options.mode) ? 5 : 4); bin++) {
           context.fillStyle = this.options.mode === "risk" ? riskColors[bin]
-            : this.options.mode === "frost" ? frostColors[bin]
+            : this.options.mode === "thermal" ? thermalColors[bin]
+              : this.options.mode === "frost" ? frostColors[bin]
               : this.options.mode === "moisture" ? moistureColors[bin]
                 : this.options.mode === "ifs" ? ifsColors[bin]
                 : this.options.mode === "precipitation" ? precipitationColors[bin] : colors[bin];

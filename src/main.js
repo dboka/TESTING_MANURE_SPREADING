@@ -49,6 +49,10 @@ const resultStatus = document.querySelector("#resultStatus");
 const resultReasons = document.querySelector("#resultReasons");
 const resultMeta = document.querySelector("#resultMeta");
 const whyCellButton = document.querySelector("#whyCellButton");
+const thermalCell = document.querySelector("#thermalCell");
+const thermalDate = document.querySelector("#thermalDate");
+const toggleSoil = document.querySelector("#toggleSoil");
+const soilControls = document.querySelector("#soilControls");
 const frostHistoryPanel = document.querySelector("#frostHistory");
 const frostChart = document.querySelector("#frostChart");
 const frostChartMeta = document.querySelector("#frostChartMeta");
@@ -115,6 +119,8 @@ let snowConfig;
 let frostDataPromise;
 let frostDataLoadedAt = 0;
 let frostLatest;
+let thermalLatest;
+let thermalRenderSequence = 0;
 let frostCellIndex;
 let frostStationLayer;
 let snowFirstIndex;
@@ -168,7 +174,7 @@ async function loadOperationalStatus() {
       ? `plānotā pārbaude ${operationStamp.format(nextCheck)} kavējas`
       : `nākamā plānota ${operationStamp.format(nextCheck)}`;
     operationsSummary.textContent = `Pēdējā publicētā pārbaude ${operationStamp.format(new Date(data.validated_at_utc))} · ${checkTiming} · ${data.workflow_state === "ready" ? "dati pārbaudīti" : "daļai avotu ir problēma"}`;
-    const labels = { snow: "Sniegs", precipitation: "Nokrišņi", hsaf_h28: "H28", ifs: "IFS", frost: "Augsnes temperatūra" };
+    const labels = { snow: "Sniegs", precipitation: "Nokrišņi", hsaf_h28: "H28", ifs: "IFS", frost: "Augsnes temperatūra 15 cm", thermal: "Augsnes termiskais stāvoklis" };
     operationsDatasets.replaceChildren(...Object.entries(labels).map(([name, label]) => {
       const state = data.datasets?.[name];
       const row = document.createElement("li");
@@ -382,12 +388,14 @@ function clearSelection() {
   infoPanel.hidden = true;
   cellResult.hidden = true;
   frostHistoryPanel.hidden = true;
+  renderThermalCell();
   if (viewMode !== "why" || activeModel !== "moisture") {
     modelStatuses.moisture.textContent = "Vēl nav novērtēts";
   }
   modelStatuses.snow.textContent = selectedArchive?.reconstructed
     ? "Nav saglabātas prognozes" : snowForecast ? "Izvēlieties šūnu" : "Nav datu";
-  modelStatuses.frost.textContent = frostLatest ? "Izvēlieties šūnu" : "Nav datu";
+  modelStatuses.frost.textContent = KiriFrost.fresh(thermalLatest, evaluationNow())
+    ? "Izvēlieties šūnu" : KiriFrost.labels[KiriFrost.unknown];
   showStatus("");
 }
 
@@ -407,6 +415,7 @@ function selectCell(feature) {
     interactive: false,
     style: { renderer, color: "#163e2e", weight: 2.2, opacity: 1, fillColor: "#f5d274", fillOpacity: 0.2 },
   }).addTo(map);
+  renderThermalCell();
   showInfo("1 × 1 km šūna", `Šūna ${feature.properties.grid_id} · ${selectedMunicipality.properties.municipality_name}`, "");
   cellResult.hidden = false;
   cellResult.className = "cell-result";
@@ -441,7 +450,7 @@ function renderSelectedCell() {
   const { point, forecast, config, match, cellId } = selectedCellContext;
   const now = evaluationNow();
   const snowResult = KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, cellId, now);
-  const result = KiriRisk.withFrost(snowResult, frostObservation(cellId), now);
+  const result = withFrostModel(snowResult, cellId, now);
   selectedCellContext.result = result;
   cellResult.className = `cell-result ${result.status}`;
   resultStatus.textContent = result.reasons.length
@@ -457,8 +466,8 @@ function renderSelectedCell() {
     const paragraph = document.createElement("p");
     paragraph.textContent = result.status === "insufficient"
       ? result.models.snow.status === "unavailable"
-        ? `Sniega prognoze šai stundai nav pieejama. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Sasaluma mērījums nav pieejams." : ""}`
-        : `Sniega prognoze šai stundai rāda 0 cm. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Sasaluma mērījums nav pieejams." : ""}`
+        ? `Sniega prognoze šai stundai nav pieejama. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Augsnes termiskā stāvokļa aplēse nav pieejama." : ""}`
+        : `Sniega prognoze šai stundai rāda 0 cm. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Augsnes termiskā stāvokļa aplēse nav pieejama." : ""}`
       : "Izvēlētajā laikā nevienā modelī ierobežojums nav konstatēts.";
     resultReasons.append(paragraph);
   }
@@ -468,7 +477,7 @@ function renderSelectedCell() {
     ? ` · Augsne ${result.models.frost.observed_date} · Tuvākā stacija ${result.models.frost.nearest_station_km.toLocaleString("lv-LV", { maximumFractionDigits: 1 })} km`
     : "";
   if (selectedArchive?.reconstructed) {
-    resultMeta.textContent = `${time}Sniega prognozes arhīva nav; šis ir no sasaluma mērījuma atjaunots skats${frostMeta}.`;
+    resultMeta.textContent = `${time}Sniega prognozes arhīva nav; šis ir no 15 cm temperatūras atjaunots skats${frostMeta}.`;
   } else {
     const age = Math.max(0, (now - Date.parse(forecast.source_updated_at_utc || forecast.downloaded_at_utc)) / 3600000);
     resultMeta.textContent = `${time}Prognozes vecums ${age.toLocaleString("lv-LV", { maximumFractionDigits: 1 })} h · Sniega punkts ${(match[1] / 1000).toLocaleString("lv-LV", { maximumFractionDigits: 1 })} km attālumā${frostMeta}.`;
@@ -480,8 +489,48 @@ function renderSelectedCell() {
       ? `${item.label} · ${KiriSnow.timeLabel(item.data_time_utc)}` : item.label;
   }
   whyCellButton.hidden = viewMode !== "risk";
-  frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost";
+  frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost" || !toggleSoil.checked;
+  renderThermalCell();
   if (!frostHistoryPanel.hidden) renderFrostHistory();
+}
+
+function withFrostModel(snowResult, cellId, now) {
+  if (selectedArchive && !thermalLatest) return KiriRisk.withFrost(snowResult, frostObservation(cellId), now);
+  return KiriRisk.withThermal(snowResult, KiriFrost.cell(thermalLatest, cellId, now), KiriFrost.labels, now);
+}
+
+function renderThermalCell() {
+  const sequence = ++thermalRenderSequence;
+  thermalCell.hidden = !selectedCellFeature || viewMode !== "why" || activeModel !== "frost" || toggleSoil.checked;
+  if (thermalCell.hidden) return;
+  const data = thermalLatest;
+  const assessment = KiriFrost.cell(data, selectedCellFeature.properties.grid_id, evaluationNow());
+  thermalCell.replaceChildren();
+  const title = document.createElement("strong");
+  title.textContent = KiriFrost.labels[assessment.category];
+  const reason = document.createElement("p");
+  reason.textContent = KiriFrost.reasons[assessment.category];
+  const soilState = document.createElement("p");
+  soilState.textContent = `Neatkarīgais sasaluma stāvoklis · ${KiriFrost.labels[assessment.independent]}`;
+  thermalCell.append(title, reason, soilState);
+  if (!data) return;
+  const stamp = document.createElement("p");
+  stamp.textContent = `Novērojumi līdz ${KiriSnow.timeLabel(data.data_time_utc)} · atjaunots ${KiriSnow.timeLabel(data.generated_at_utc)}`;
+  thermalCell.append(stamp);
+  const detail = document.createElement("div");
+  thermalCell.append(detail);
+  if (!data.metrics_sha256 || assessment.index === undefined) {
+    detail.textContent = "Šajā arhīva ierakstā ir saglabātas klasifikācijas kategorijas.";
+    return;
+  }
+  detail.textContent = "Ielādē šūnas aprēķinus…";
+  KiriFrost.metrics(`${DATA_ROOT}/thermal`, data).then(view => {
+    if (sequence !== thermalRenderSequence) return;
+    detail.replaceChildren();
+    KiriFrost.metricDetails(detail, data, view, assessment.index);
+  }).catch(error => {
+    if (sequence === thermalRenderSequence) detail.textContent = `Aprēķini nav pieejami. ${error.message}`;
+  });
 }
 
 function renderFrostHistory() {
@@ -1054,7 +1103,7 @@ function updateSnowTimeLabel() {
 
 function layerMode() {
   return viewMode === "risk" ? "risk" : activeModel === "snow" ? "snow"
-    : activeModel === "frost" && frostLatest ? "frost" : null;
+    : activeModel === "frost" ? toggleSoil.checked && frostLatest ? "frost" : "thermal" : null;
 }
 
 function layerOptions(mode, cells, forecast, config) {
@@ -1065,6 +1114,10 @@ function layerOptions(mode, cells, forecast, config) {
     return options;
   }
   const bins = new Uint8Array(cells.length);
+  if (mode === "thermal") {
+    options.cellBins = KiriFrost.fresh(thermalLatest, evaluationNow()) ? thermalLatest.categories : bins.fill(KiriFrost.unknown);
+    return options;
+  }
   if (mode === "frost") {
     for (let i = 0; i < cells.length; i++) {
       const index = frostCellIndex?.get(cells[i][0]);
@@ -1076,7 +1129,7 @@ function layerOptions(mode, cells, forecast, config) {
       KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, null, now));
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i];
-      bins[i] = KiriRisk.withFrost(snowResults[cell[1]], frostObservation(cell[0]), now).bin;
+      bins[i] = withFrostModel(snowResults[cell[1]], cell[0], now).bin;
     }
   }
   options.cellBins = bins;
@@ -1105,9 +1158,9 @@ function syncView() {
   viewButton.textContent = viewMode === "risk" ? "Kāpēc?" : "Atpakaļ uz risku";
   whyCellButton.hidden = viewMode !== "risk";
   const historyNotice = selectedArchive?.reconstructed
-    ? `Atjaunots no ${selectedArchive.frost_observed_date} sasaluma mērījuma. Sniega prognozes arhīva nav; pelēkās šūnās trūkst datu kopējam riskam.`
+    ? `Atjaunots no ${selectedArchive.frost_observed_date} 15 cm temperatūras. Sniega prognozes arhīva nav; pelēkās šūnās trūkst datu kopējam riskam.`
     : selectedArchive
-      ? `Saglabāts kartes stāvoklis ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)}. Rādīta tobrīd pieejamā prognoze un sasaluma mērījums.`
+      ? `Saglabāts kartes stāvoklis ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)}. Rādīti tobrīd pieejamie dati.`
       : "";
   for (const notice of [riskHistoryNotice, whyHistoryNotice]) {
     notice.hidden = !historyNotice;
@@ -1118,14 +1171,20 @@ function syncView() {
     button.setAttribute("aria-pressed", String(button.dataset.model === activeModel));
   }
   snowControls.hidden = viewMode !== "why" || activeModel !== "snow" || !snowForecast || !!selectedArchive?.reconstructed;
-  frostControls.hidden = viewMode !== "why" || activeModel !== "frost" || !frostLatest;
-  const futureHour = snowHourIndex >= 0 && snowForecast?.hours?.[snowHourIndex] &&
-    Date.parse(snowForecast.hours[snowHourIndex]) > Math.floor(evaluationNow().getTime() / 3600000) * 3600000;
-  modelNotice.hidden = viewMode !== "why" || activeModel === "snow" ||
-    activeModel === "moisture" ||
-    (activeModel === "frost" && !!frostLatest && !futureHour);
-  modelNotice.textContent = frostLatest ? "Izvēlētajai nākotnes stundai sasaluma prognozes nav; kartē redzams pēdējais mērījums."
-      : "Sasaluma mērījumi nav pieejami.";
+  const frostActive = viewMode === "why" && activeModel === "frost";
+  document.body.classList.toggle("thermal-active", frostActive);
+  toggleSoil.disabled = !frostLatest;
+  if (!frostLatest) toggleSoil.checked = false;
+  frostControls.hidden = !frostActive || toggleSoil.checked;
+  soilControls.hidden = !frostActive || !toggleSoil.checked;
+  const current = KiriFrost.fresh(thermalLatest, evaluationNow());
+  thermalDate.textContent = thermalLatest
+    ? `Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}${current ? "" : " · novecojuši"}`
+    : selectedArchive ? "Šim laikam termiskā klasifikācija nav saglabāta." : "Novērtējums nav pieejams.";
+  if (!selectedCellFeature && frostActive) {
+    modelStatuses.frost.textContent = current ? "Izvēlieties šūnu" : KiriFrost.labels[KiriFrost.unknown];
+  }
+  modelNotice.hidden = true;
   if (selectedArchive?.reconstructed && activeModel === "snow") {
     modelNotice.hidden = viewMode !== "why";
     modelNotice.textContent = "Šīs dienas sniega prognozes versija nav saglabāta.";
@@ -1142,10 +1201,11 @@ function syncView() {
     else map.removeLayer(waterLayer);
   }
   if (frostStationLayer) {
-    if (viewMode === "why" && activeModel === "frost") frostStationLayer.addTo(map);
+    if (frostActive && toggleSoil.checked) frostStationLayer.addTo(map);
     else map.removeLayer(frostStationLayer);
   }
-  frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost" || !selectedCellFeature;
+  frostHistoryPanel.hidden = !frostActive || !toggleSoil.checked || !selectedCellFeature;
+  renderThermalCell();
   if (!frostHistoryPanel.hidden) renderFrostHistory();
   showForecastLayer();
   const moistureAvailable = !selectedArchive || selectedArchive.operational;
@@ -1179,15 +1239,19 @@ async function loadSnowMap(snapshot) {
   let forecast;
   let config;
   let frostData;
+  let thermal;
   if (snapshot) {
     ({ forecast, config } = snapshot);
     frostData = { latest: snapshot.frost, stations: snapshot.stations };
+    thermal = snapshot.thermal;
   } else {
-    [{ forecast, config }, frostData] = await Promise.all([
+    [{ forecast, config }, frostData, thermal] = await Promise.all([
       loadSnowData(), loadFrostData().catch((error) => {
         frostDate.textContent = `Sasaluma dati nav pieejami: ${error.message}`;
         return null;
       }),
+      fetch(`${DATA_ROOT}/thermal/latest.json`, { cache: "no-cache" })
+        .then(response => response.ok ? response.json() : null).catch(() => null),
     ]);
   }
   const geometry = await loadSnowGeometry(forecast);
@@ -1214,6 +1278,11 @@ async function loadSnowMap(snapshot) {
   if (sequence !== mapDataSequence) return;
   selectedArchive = snapshot?.entry;
   operationalRiskBins = snapshot?.riskBins;
+  try {
+    thermalLatest = KiriFrost.decode(thermal, geometry);
+  } catch {
+    thermalLatest = null;
+  }
   if (frostData) applyFrostData(frostData.latest, frostData.stations);
   else {
     frostLatest = undefined;
@@ -1270,7 +1339,8 @@ async function loadSnowMap(snapshot) {
   syncView();
   if (!selectedCellFeature) modelStatuses.snow.textContent = selectedArchive?.reconstructed
     ? "Nav saglabātas prognozes" : "Izvēlieties šūnu";
-  if (!selectedCellFeature) modelStatuses.frost.textContent = frostLatest ? "Izvēlieties šūnu" : "Nav datu";
+  if (!selectedCellFeature) modelStatuses.frost.textContent = KiriFrost.fresh(thermalLatest, evaluationNow())
+    ? "Izvēlieties šūnu" : KiriFrost.labels[KiriFrost.unknown];
   if (selectedCellFeature && selectedCellContext?.forecast !== forecast) {
     selectCell(selectedCellFeature);
   } else {
@@ -1350,7 +1420,7 @@ async function loadOperationalSnapshot(entry) {
     throw new Error("Operatīvā arhīva manifestā ir nesakritība");
   }
   const [forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
-    precipitationForecast, hsafIndex, hsafCurrent] = await Promise.all([
+    precipitationForecast, hsafIndex, hsafCurrent, thermal] = await Promise.all([
     loadOperationalObject(manifest.objects.snow),
     loadOperationalObject(manifest.objects.snow_config),
     loadOperationalObject(manifest.objects.frost),
@@ -1361,6 +1431,7 @@ async function loadOperationalSnapshot(entry) {
     loadOperationalObject(manifest.objects.precipitation),
     loadOperationalObject(manifest.objects.hsaf_h28),
     loadOperationalObject(manifest.objects.hsaf_current, true),
+    manifest.objects.thermal ? loadOperationalObject(manifest.objects.thermal) : null,
   ]);
   if (riskBins.length !== manifest.cell_count ||
       forecast.point_layout_hash !== manifest.grid_layout_hash ||
@@ -1371,7 +1442,7 @@ async function loadOperationalSnapshot(entry) {
       snow_version_time_utc: forecast.version_time_utc,
       frost_observed_date: frost.date },
     forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
-    precipitationForecast, hsafIndex, hsafCurrent };
+    precipitationForecast, hsafIndex, hsafCurrent, thermal };
 }
 
 async function loadDailySnapshot(entry) {
@@ -1450,6 +1521,10 @@ whyCellButton.addEventListener("click", () => {
   activeModel = selectedCellContext?.result?.reasons[0]?.model || "snow";
   syncView();
 });
+toggleSoil.addEventListener("change", () => {
+  if (toggleSoil.checked) activeModel = "frost";
+  syncView();
+});
 for (const button of modelButtons) {
   button.addEventListener("click", () => {
     activeModel = button.dataset.model;
@@ -1505,8 +1580,11 @@ setInterval(() => {
   }
   if (!selectedArchive && !document.hidden && Date.now() - snowRefreshCheckedAt >= 11 * 60_000) {
     snowRefreshCheckedAt = Date.now();
-    loadSnowData().then(async ({ forecast }) => {
-      if (forecast.source_sha256 !== snowForecast?.source_sha256) await loadSnowMap();
+    Promise.all([loadSnowData(), fetch(`${DATA_ROOT}/thermal/latest.json`, { cache: "no-cache" })
+      .then(response => response.ok ? response.json() : null).catch(() => null)]).then(async ([{ forecast }, thermal]) => {
+      if (forecast.source_sha256 !== snowForecast?.source_sha256 ||
+          thermal?.metrics_sha256 !== thermalLatest?.metrics_sha256 ||
+          thermal?.generated_at_utc !== thermalLatest?.generated_at_utc) await loadSnowMap();
       if (snowRefreshFailed) {
         snowRefreshFailed = false;
         showStatus("");

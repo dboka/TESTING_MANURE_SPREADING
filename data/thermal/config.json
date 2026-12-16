@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "initial_month": 8,
+  "initial_day": 1,
+  "warmup_hours": 1440,
+  "warmup_fraction": 0.9,
+  "archive_max_days": 340,
+  "revision_hours": 72,
+  "stale_hours": 9,
+  "idw_power": 2,
+  "distance_floor_km": 0.01,
+  "max_neighbors": 5,
+  "inputs": {
+    "HTDRY": {
+      "bounds": [
+        -50,
+        50
+      ],
+      "radius_km": 100,
+      "min_stations": 2
+    },
+    "HSNOW": {
+      "bounds": [
+        0,
+        150
+      ],
+      "radius_km": 80,
+      "min_stations": 2
+    },
+    "HPRAB": {
+      "bounds": [
+        0,
+        250
+      ],
+      "radius_km": 70,
+      "min_stations": 2
+    },
+    "HMTHAV": {
+      "bounds": [
+        -30,
+        60
+      ],
+      "radius_km": 75,
+      "min_stations": 2
+    }
+  },
+  "windows_hours": [
+    6,
+    24,
+    72
+  ],
+  "window_fraction": 0.9,
+  "snow_changes_hours": [
+    24,
+    48
+  ],
+  "snow_insulation_cm": 12,
+  "temperature_deadband_c": 0.2,
+  "deep_bounds_c": [
+    -50,
+    40
+  ],
+  "deep_idw_power": 2,
+  "deep_min_stations": 5,
+  "deep_station_count": 6,
+  "deep_age_hours": 72,
+  "deep_distance_km": 80,
+  "deep_uncertainty_floor_c": 0.35,
+  "deep_rmse_scale_c": 1.5,
+  "deep_quality_factor": 0.75,
+  "deep_derived_factor": 0.5,
+  "deep_rejected_flags": "?RNXx#",
+  "deep_derived_flags": "AEi",
+  "deep_cold_rate": 0.3,
+  "deep_warm_rate": 0.2,
+  "deep_thaw_protection": 0.75,
+  "thaw_rate": 0.65,
+  "frost_cap_degree_hours": 1000,
+  "thaw_cap_degree_hours": 1000,
+  "thaw_refreeze_rate": 1.0,
+  "freeze_onset_degree_hours": 8,
+  "frozen_degree_hours": 48,
+  "partial_thaw_degree_hours": 8,
+  "melt_base_c": 0.5,
+  "rain_min_c": 1.5,
+  "rain_bonus_degree_hours_per_mm": 2,
+  "melt_snow_cm": 1,
+  "melt_previous_snow_cm": 2,
+  "melt_min_degree_hours": 18,
+  "melt_compaction_cm": 0.5,
+  "melt_compaction_fraction": 0.08,
+  "melt_extra_loss_cm": 0.5,
+  "hourly_rejected_flags": "?RNXx#",
+  "hourly_period_end_offset_hours": 1,
+  "grass_max_snow_cm": 0,
+  "grass_weight": 0.65,
+  "grass_distance_km": 50,
+  "grid_match_m": 1,
+  "kriging": {
+    "min_stations": 10,
+    "max_condition": 1000000000.0,
+    "station_match_km": 1,
+    "excluded_stations": [
+      "RIAS99PA",
+      "RIRE99MS"
+    ],
+    "ranges_km": {
+      "temperature": 39.5,
+      "precipitation": 41.5
+    },
+    "families": {
+      "HTDRY": "temperature",
+      "HSNOW": "precipitation",
+      "HPRAB": "precipitation",
+      "HMTHAV": "temperature"
+    }
+  }
+}

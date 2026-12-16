@@ -7,16 +7,17 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=operations-1" />
+    <link rel="stylesheet" href="src/styles.css?v=thermal-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
-    <script defer src="src/risk.js?v=snow-restriction-1"></script>
-    <script defer src="src/snow-map.js?v=ifs-fast-1"></script>
-    <script defer src="src/snow-map-webgl.js?v=ifs-fast-1"></script>
+    <script defer src="src/risk.js?v=thermal-1"></script>
+    <script defer src="src/snow-map.js?v=thermal-1"></script>
+    <script defer src="src/snow-map-webgl.js?v=thermal-1"></script>
     <script defer src="src/moisture.js?v=operations-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
     <script defer src="src/precipitation.js?v=operations-1"></script>
-    <script defer src="src/main.js?v=operations-3"></script>
+    <script defer src="src/frost.js?v=thermal-1"></script>
+    <script defer src="src/main.js?v=thermal-1"></script>
   </head>
   <body>
     <main class="app">
@@ -109,7 +110,23 @@
           </div>
         </section>
         <section id="frostControls" class="frost-controls" aria-label="Sasaluma dati" hidden>
-          <strong>15 cm augsnes temperatūra</strong>
+          <strong>Augsnes termiskais stāvoklis</strong>
+          <div id="thermalDate" class="snow-time-extent" role="status">Ielādē novērtējumu…</div>
+          <div class="frost-legend thermal-legend" aria-label="Termiskā stāvokļa kategorijas">
+            <span><i></i>Nesasalusi augsne</span>
+            <span><i></i>Augsne sasalst</span>
+            <span><i></i>Sasalusi augsne</span>
+            <span><i></i>Daļēji atkususi augsne</span>
+            <span><i></i>Atkusnis ar aktīvu sniega kušanu</span>
+            <span><i></i>Nepietiekami dati</span>
+          </div>
+          <p class="sidebar-note">Meteoroloģiska aplēse. Faktiskais augsnes stāvoklis jāpārbauda laukā.</p>
+          <p class="sidebar-note"><a href="FROST_METHODOLOGY.md" target="_blank" rel="noopener">Pilna sasaluma metodoloģija</a></p>
+        </section>
+        <details class="extra-layers">
+          <summary>Papildu slāņi</summary>
+          <label><input id="toggleSoil" type="checkbox" disabled /> 15 cm augsnes temperatūra</label>
+          <div id="soilControls" class="frost-controls" hidden>
           <div id="frostDate" class="snow-time-extent">Ielādē mērījumus…</div>
           <div class="frost-legend" aria-label="Augsnes temperatūras krāsas">
             <span><i class="frost-deep"></i>&lt; −2 °C</span>
@@ -119,9 +136,7 @@
           </div>
           <p class="sidebar-note">Diennakts vidējais 15 cm dziļumā, interpolēts no sešām stacijām. Kvalitātes karodziņi vēl nav filtrēti; virskārtas stāvoklis laukā var atšķirties.</p>
           <div id="frostStations" class="frost-stations"></div>
-        </section>
-        <details class="extra-layers">
-          <summary>Papildu slāņi</summary>
+          </div>
           <label><input id="toggleLandcover" type="checkbox" disabled /><span class="swatch landcover"></span>Grassland + Cropland</label>
           <label><input id="toggleWater" type="checkbox" disabled /><span class="swatch water"></span>Ūdeņi</label>
         </details>
@@ -136,6 +151,7 @@
           <div id="resultReasons"></div>
           <div id="resultMeta"></div>
           <button id="whyCellButton" type="button">Skatīt pamatojumu →</button>
+          <section id="thermalCell" class="frost-history thermal-cell" hidden></section>
           <div id="frostHistory" class="frost-history" hidden>
             <strong>Temperatūras gaita kopš 1. septembra</strong>
             <svg id="frostChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas interpolētās augsnes temperatūras vēsture"></svg>

@@ -12,6 +12,10 @@ OUTPUT = ROOT / "_site"
 FILES = (
     "index.html",
     "forecast-history.html",
+    "FROST_METHODOLOGY.md",
+    "data/thermal/config.json",
+    "data/thermal/latest.json",
+    "data/thermal/metrics.bin.gz",
     "data/municipalities.geojson",
     "data/archive/index.json",
     "data/risk_history/index.json",

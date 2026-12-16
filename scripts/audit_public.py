@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", ".github/workflows/ifs-forecast.yml", ".github/workflows/operations.yml", "README.md", "docs/OPERATIONS.md", "index.html", "forecast-history.html",
+    ".gitignore", ".github/workflows/operations.yml", "README.md", "docs/OPERATIONS.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
@@ -23,7 +23,7 @@ EXACT = {
     "scripts/update_precipitation.py", "scripts/update_lvgmc.py", "scripts/test_update_precipitation.py",
     "scripts/import_hsaf.py", "scripts/update_hsaf_h28.py", "scripts/update_nightly.py",
     "scripts/update_ifs.py", "scripts/update_ifs_job.py",
-    "scripts/operational.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
+    "scripts/operational.py", "scripts/slot_gate.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
     "scripts/test_operational.py",
     "scripts/test_risk_parity.js",
 }

@@ -23,6 +23,12 @@ OUTPUT = ROOT / "data" / "precipitation" / "forecast.json"
 PERIODS = (24, 48, 72, 120)
 
 
+def nanosecond_times(hours):
+    # pandas 3 may store DatetimeIndex values in microseconds. Convert
+    # explicitly before interval arithmetic, which uses nanoseconds.
+    return hours.to_numpy(dtype="datetime64[ns]").astype(np.int64)
+
+
 def load_forecast(path: Path):
     frame = pd.read_csv(path, encoding="utf-8-sig", dtype={"Param": "string"})
     if set(frame.columns) != {"Lat", "Lon", "Value", "Param", "Datetime"} or set(frame.Param.dropna()) != {"tp"}:
@@ -38,7 +44,7 @@ def load_forecast(path: Path):
     if frame.duplicated(["Lat", "Lon", "Datetime"]).any():
         raise ValueError("Duplicate precipitation point/time")
     hours = pd.DatetimeIndex(sorted(frame.Datetime.unique()))
-    gaps = np.diff(hours.asi8) / 3_600_000_000_000
+    gaps = np.diff(nanosecond_times(hours)) / 3_600_000_000_000
     if len(hours) < 80 or not set(gaps).issubset({1, 3}) or \
        np.any(gaps[:55] != 1) or np.any(np.diff(gaps) < 0):
         raise ValueError("Unexpected hourly / three-hour forecast steps")
@@ -54,10 +60,10 @@ def totals(hours, values, start):
     # Each valid time closes the preceding interval. After the hourly section
     # the source samples every three hours; extrapolating its 1 h amount over
     # that interval is an estimate, never presented as an exact observation.
-    durations = np.r_[1, np.diff(hours.asi8) / 3_600_000_000_000]
+    interval_ends = nanosecond_times(hours)
+    durations = np.r_[1, np.diff(interval_ends) / 3_600_000_000_000]
     if not set(durations).issubset({1, 3}):
         raise ValueError("Unsupported precipitation interval")
-    interval_ends = hours.asi8
     interval_starts = interval_ends - (durations * 3_600_000_000_000).astype(np.int64)
     start_ns = pd.Timestamp(start).value
     results = []
@@ -132,7 +138,7 @@ def main():
             "point_count": len(coords),
             "points": amounts.tolist(),
             "method": "Hourly amount multiplied by interval overlap; three-hour samples are estimates",
-            "three_hour_estimate_from_utc": iso(hours[np.flatnonzero(np.diff(hours.asi8) / 3_600_000_000_000 == 3)[0] + 1].to_pydatetime()),
+            "three_hour_estimate_from_utc": iso(hours[np.flatnonzero(np.diff(nanosecond_times(hours)) / 3_600_000_000_000 == 3)[0] + 1].to_pydatetime()),
         }
         write_json(OUTPUT, payload)
         print(f"Precipitation updated: {len(coords)} points, {start}, source {issued}")

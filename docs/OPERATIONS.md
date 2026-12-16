@@ -2,9 +2,9 @@
 
 ## Architecture
 
-`.github/workflows/operations.yml` is the only operational schedule. It runs at
-00:35, 06:35, 12:35 and 18:35 in `Europe/Riga`, including daylight saving
-changes, and also supports manual dispatch. One concurrency group serializes
+`.github/workflows/operations.yml` is the only operational workflow. Its four
+daily Riga schedule is enabled after the hosted publication pilot; it also
+supports manual dispatch. One concurrency group serializes
 all runs. A run checks five sources independently, validates the combined
 display data, captures the local time slot, audits public files, builds one
 Pages artifact, commits validated data, and deploys that artifact once.
@@ -22,7 +22,7 @@ artifact and the immutable archive.
 | LVĢMC precipitation | `scripts/update_precipitation.py` | Complete 24/48/72/120 h totals, 0.1 mm |
 | H SAF H28 | `scripts/update_hsaf_h28.py` | Complete NetCDF passes, flags and land cover; relative saturation % |
 | ECMWF IFS | `scripts/update_ifs.py` | Complete 25 step 0–72 h cycle; 0.1 volumetric % |
-| 15 cm soil temperature | `scripts/update_frost.py` | Six station daily observation, IDW power 2, 0.001 °C |
+| 15 cm soil temperature | Retained product; `scripts/update_frost.py` available for authorized backfill | Six station daily observation, IDW power 2, 0.001 °C; no hosted feed |
 | In situ moisture | None yet | No sensors installed; explicitly unavailable |
 
 Snow, precipitation and frost use the existing 64,579 cell KIRI decision grid.
@@ -36,14 +36,12 @@ success state appear in `data/operational/status.json` and on the map.
 
 ## Secrets and dependencies
 
-The workflow uses repository secrets `HSAF_USER`, `HSAF_PASSWORD`,
-`CLIDATA_ORACLE_USER`, `CLIDATA_ORACLE_PASSWORD` and `CLIDATA_ORACLE_DSN`.
-Secrets are injected into the runner environment; they are absent from this
-repository and from clones. A runner must be able to reach the Oracle endpoint.
-The frost script uses Python `oracledb` in thin mode on GitHub Actions. If
-the endpoint rejects that connection, the previous public frost data remains
-visible and the run reports a degraded state. The local PC is not used by the
-public workflow. Existing Windows tasks can continue serving the separate
+The workflow uses repository secrets `HSAF_USER` and `HSAF_PASSWORD`. Secrets
+are injected into the runner environment; they are absent from this repository
+and from clones. The hosted runner cannot reach CLIDATA, so the public workflow
+retains the last valid frost assessment and marks frost unavailable or stale.
+The map stays conservative as that assessment ages. The local PC is not used by
+the public workflow. Existing Windows tasks can continue serving the separate
 localhost map.
 
 Python packages are pinned by compatible major ranges in
@@ -87,7 +85,7 @@ be rolled back, restore the previous validated data commit on `main` and
 dispatch the workflow; Pages will be rebuilt from that state. Keep the
 snapshot objects referenced by the archive index when pruning old data.
 
-The operational schedule was enabled only after local tests, a full real
-source run, the public audit, a Pages build, and a successful manual GitHub
-Actions pilot. GitHub scheduled events can be delayed; the map's timestamps
-are the authoritative record of what was actually checked and published.
+The operational schedule is enabled only after local tests, a public-source
+run, the public audit, a Pages build, and a successful manual GitHub Actions
+pilot. GitHub scheduled events can be delayed; the map's timestamps are the
+authoritative record of what was actually checked and published.

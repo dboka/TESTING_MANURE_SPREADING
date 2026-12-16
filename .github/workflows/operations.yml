@@ -34,9 +34,6 @@ jobs:
         env:
           HSAF_USER: ${{ secrets.HSAF_USER }}
           HSAF_PASSWORD: ${{ secrets.HSAF_PASSWORD }}
-          CLIDATA_ORACLE_USER: ${{ secrets.CLIDATA_ORACLE_USER }}
-          CLIDATA_ORACLE_PASSWORD: ${{ secrets.CLIDATA_ORACLE_PASSWORD }}
-          CLIDATA_ORACLE_DSN: ${{ secrets.CLIDATA_ORACLE_DSN }}
         run: python scripts/operational.py
       - name: Validate risk and archive rules
         run: |

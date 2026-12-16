@@ -252,10 +252,11 @@ def main() -> int:
                            "message": "Offline validation; retained existing data"} for name in SOURCES}
     else:
         for name, (script, _) in SOURCES.items():
+            if name == "frost":
+                outcomes[name] = {"ok": None, "attempted_at_utc": iso(now), "attempts": 0,
+                                  "message": "No hosted CLIDATA feed configured; retained last valid frost assessment"}
+                continue
             outcomes[name] = run_source(name, script)
-            if name == "frost" and outcomes[name]["ok"]:
-                history = run_source("risk_history", "build_risk_history.py", attempts=1)
-                outcomes["risk_history"] = history
         # No installed in situ feed exists yet. The status is explicit and cannot imply zero risk.
     outcomes["insitu"] = {"ok": None, "attempted_at_utc": iso(now), "attempts": 0,
                           "message": "No in situ soil-moisture feed configured"}
@@ -270,6 +271,7 @@ def main() -> int:
                   name: {**freshness[name], **outcomes[name]} for name in FRESH_HOURS},
               "insitu": outcomes["insitu"],
               "workflow_state": "validation" if args.offline else "degraded" if
+              outcomes["frost"]["ok"] is not True or
               any(result.get("ok") is False for result in outcomes.values()) or
               any(not item["fresh"] for item in freshness.values()) else "ready",
               "previous_validated_at_utc": previous.get("validated_at_utc")}

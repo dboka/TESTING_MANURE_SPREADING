@@ -2,7 +2,7 @@ name: Update ECMWF IFS soil moisture
 
 on:
   schedule:
-    - cron: "15 */3 * * *"
+    - cron: "22 */3 * * *"
   workflow_dispatch:
 
 permissions:

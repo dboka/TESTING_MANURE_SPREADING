@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Update KIRI nightly data"]
+    workflows: ["Update KIRI nightly data", "Update ECMWF IFS soil moisture"]
     types: [completed]
 
 permissions:

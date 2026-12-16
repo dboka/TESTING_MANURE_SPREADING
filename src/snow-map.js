@@ -78,7 +78,9 @@
         const right = (origin.x + size.x) / scale - halfWorld;
         const top = halfWorld - origin.y / scale;
         const bottom = halfWorld - (origin.y + size.y) / scale;
-        const paths = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+        const mode = this.options.mode;
+        const maxBin = mode === "thermal" ? 6 : ["moisture", "ifs"].includes(mode) ? 5 : 4;
+        const paths = [null, ...Array.from({ length: maxBin }, () => new Path2D())];
         // The IFS canvas reserve uses pixel rectangles at overview zooms. A 1 km
         // square is only about a pixel there; a 60k-polygon Path2D fill can stall
         // browsers without WebGL for several seconds.
@@ -120,7 +122,7 @@
           path.closePath();
           visible++;
         }
-        for (let bin = 1; !ifsOverview && bin <= (this.options.mode === "thermal" ? 6 : ["moisture", "ifs"].includes(this.options.mode) ? 5 : 4); bin++) {
+        for (let bin = 1; !ifsOverview && bin <= maxBin; bin++) {
           context.fillStyle = this.options.mode === "risk" ? riskColors[bin]
             : this.options.mode === "thermal" ? thermalColors[bin]
               : this.options.mode === "frost" ? frostColors[bin]

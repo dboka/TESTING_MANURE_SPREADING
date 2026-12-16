@@ -163,7 +163,11 @@ async function loadOperationalStatus() {
     const response = await fetch(`${DATA_ROOT}/operational/status.json`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    operationsSummary.textContent = `Pēdējā publicētā pārbaude ${operationStamp.format(new Date(data.validated_at_utc))} · nākamā plānota ${operationStamp.format(new Date(data.next_check_utc))} · ${data.workflow_state === "ready" ? "dati pārbaudīti" : "daļai avotu ir problēma"}`;
+    const nextCheck = new Date(data.next_check_utc);
+    const checkTiming = Date.now() > nextCheck.getTime() + 30 * 60_000
+      ? `plānotā pārbaude ${operationStamp.format(nextCheck)} kavējas`
+      : `nākamā plānota ${operationStamp.format(nextCheck)}`;
+    operationsSummary.textContent = `Pēdējā publicētā pārbaude ${operationStamp.format(new Date(data.validated_at_utc))} · ${checkTiming} · ${data.workflow_state === "ready" ? "dati pārbaudīti" : "daļai avotu ir problēma"}`;
     const labels = { snow: "Sniegs", precipitation: "Nokrišņi", hsaf_h28: "H28", ifs: "IFS", frost: "Augsnes temperatūra" };
     operationsDatasets.replaceChildren(...Object.entries(labels).map(([name, label]) => {
       const state = data.datasets?.[name];

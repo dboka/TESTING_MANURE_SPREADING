@@ -4,8 +4,10 @@
 
 `.github/workflows/operations.yml` is the only operational workflow. It runs
 at 00:35, 06:35, 12:35 and 18:35 in `Europe/Riga`, including daylight saving
-changes, and supports manual dispatch. One concurrency group serializes
-all runs. A run checks five sources independently, validates the combined
+changes, and supports manual dispatch. UTC backup ticks at :50 cover a missed
+local slot; a short gate skips duplicates and ticks outside the active slot.
+One concurrency group serializes all runs. A run checks the reachable sources,
+validates the combined
 display data, captures the local time slot, audits public files, builds one
 Pages artifact, commits validated data, and deploys that artifact once.
 
@@ -71,7 +73,8 @@ the risk map.
 
 ## Monitoring and recovery
 
-The map shows the latest validated publication, next scheduled check, each
+The map shows the latest validated publication, next scheduled check (or a
+missed-check warning after 30 minutes), each
 source time and stale or failed state, plus the latest GitHub workflow run.
 The workflow logs each source attempt as a JSON line with duration and outcome.
 Each available source gets one retry after a short delay. A failed run or an

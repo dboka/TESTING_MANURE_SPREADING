@@ -10,12 +10,27 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import operational as op
+from slot_gate import should_run
 
 
 RIGA = ZoneInfo("Europe/Riga")
 
 
 class OperationalTest(unittest.TestCase):
+    def test_backup_slot_gate_runs_only_for_missing_or_failed_slots(self):
+        now = datetime(2026, 12, 16, 12, 50, tzinfo=RIGA).astimezone(timezone.utc)
+        self.assertTrue(should_run(now, "schedule", {})[0])
+        status = {"slot_local": "2026-12-16T12:35+02:00",
+                  "validated_at_utc": "2026-12-16T10:40:00Z",
+                  "datasets": {name: {"ok": True, "fresh": True} for name in
+                               ("snow", "precipitation", "hsaf_h28", "ifs")}}
+        self.assertFalse(should_run(now, "schedule", status)[0])
+        status["datasets"]["ifs"]["ok"] = False
+        self.assertTrue(should_run(now, "schedule", status)[0])
+        off_season = datetime(2026, 7, 16, 11, 50, tzinfo=RIGA).astimezone(timezone.utc)
+        self.assertFalse(should_run(off_season, "schedule", {})[0])
+        self.assertTrue(should_run(off_season, "workflow_dispatch", {})[0])
+
     def test_four_riga_slots_across_daylight_saving_changes(self):
         spring = datetime(2026, 3, 29, 0, 35, tzinfo=RIGA)
         autumn = datetime(2026, 10, 25, 0, 35, tzinfo=RIGA)

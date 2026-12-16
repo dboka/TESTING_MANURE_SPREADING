@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: "35 0,6,12,18 * * *"
       timezone: Europe/Riga
+    # Backup ticks use UTC; the gate ignores duplicates and off-season ticks.
+    - cron: "50 22,4,10,16 * * *"
+    - cron: "50 21,3,9,15 * * *"
 
 permissions:
   contents: write
@@ -17,7 +20,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  slot-gate:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.slot.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - id: slot
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: python3 scripts/slot_gate.py
+
   update-and-deploy:
+    needs: slot-gate
+    if: needs['slot-gate'].outputs.proceed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment:

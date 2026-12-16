@@ -72,10 +72,12 @@ the risk map.
 ## Monitoring and recovery
 
 The map shows the latest validated publication, next scheduled check, each
-source time and stale or failed state. The workflow logs each source attempt
-as a JSON line with duration and outcome. Each source gets one retry after a
-short delay. A failed or degraded run opens or updates the GitHub issue
-`KIRI operational update needs attention`; a healthy run closes it.
+source time and stale or failed state, plus the latest GitHub workflow run.
+The workflow logs each source attempt as a JSON line with duration and outcome.
+Each available source gets one retry after a short delay. A failed run or an
+unexpected source failure opens or updates the GitHub issue
+`KIRI operational update needs attention`; recovery closes it. The known
+unavailable CLIDATA feed stays visible on the map without repeat alerts.
 
 To retry, dispatch **KIRI operational update** from GitHub Actions. The same
 slot will not duplicate its snapshot. Inspect `data/operational/status.json`

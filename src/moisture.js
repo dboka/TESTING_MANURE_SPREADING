@@ -27,6 +27,7 @@
     let active = false;
     let hsaf, hsafStatus, geometry, cellLookup, current, passBytes, layer;
     let selectedId, municipalityCode, selectedPass = "current", request = 0;
+    let archivedAt = null;
     const jsonCache = new Map();
     const byteCache = new Map();
 
@@ -99,7 +100,7 @@
         : `H28 pēdējie novērojumi · ${stamp(hsaf.latest_pass_utc)}`;
       meta.textContent = chosen ? `${chosen.cell_count.toLocaleString("lv-LV")} novērotas šūnas · ${chosen.flagged_count} ar kvalitātes karodziņu`
         : `Pēdējais pārlidojums ${stamp(hsaf.latest_pass_utc)} · atjaunots ${stamp(hsaf.updated_at_utc)}`;
-      const ageHours = (Date.now() - Date.parse(hsaf.latest_pass_utc)) / 3600000;
+      const ageHours = ((archivedAt ? Date.parse(archivedAt) : Date.now()) - Date.parse(hsaf.latest_pass_utc)) / 3600000;
       if (hsafStatus?.ok === false || ageHours > 72) {
         meta.textContent += ` · ⚠ H28 dati var būt novecojuši${hsafStatus?.attempted_at_utc ? `; pēdējais mēģinājums ${stamp(hsafStatus.attempted_at_utc)}` : ""}`;
       }
@@ -109,6 +110,7 @@
       renderCell();
     }
     async function loadProduct() {
+      if (archivedAt) return;
       const seq = ++request;
       label.textContent = "Ielādē mitruma datus…";
       meta.textContent = "";
@@ -227,8 +229,8 @@
           `${shown ? ` · zemes segums: ${landCover[shown.land] || `kods ${shown.land}`}` : ""}` +
           `${latest ? ` · pēdējais: ${number.format(latest.value)} %` : ""}` +
           `${previous ? ` · iepriekšējais: ${number.format(previous.value)} % (${stamp(preceding?.mid_utc)})` : ""}`;
-        chartMeta.textContent = "Ielādē H28 vēsturi…";
-        loadHistory(municipalityCode, selectedId);
+        chartMeta.textContent = archivedAt ? "Pārlidojuma vēsture nav iekļauta šajā momentuzņēmumā." : "Ielādē H28 vēsturi…";
+        if (!archivedAt) loadHistory(municipalityCode, selectedId);
       }
     }
     function activate(visible) {
@@ -284,7 +286,33 @@
         if (seq === request) label.textContent = `Pārlidojumu neizdevās ielādēt: ${error.message}`;
       }
     });
-    return { activate, selectCell };
+    return {
+      async setArchive(bundle) {
+        ++request;
+        archivedAt = bundle?.capturedAt || null;
+        if (bundle) {
+          const next = bundle.index;
+          await loadGeometry(next.geometry_path, next.point_layout_hash, next.cell_count);
+          if (bundle.current.length !== next.cell_count * 10) throw new Error("H28 arhīva garums nesakrīt");
+          hsaf = next;
+          hsafStatus = { ok: true };
+          current = bundle.current;
+          passBytes = current;
+          selectedPass = "current";
+          passes.replaceChildren(new Option("Pēdējais un iepriekšējais pārlidojums", "current"),
+            ...hsaf.overpasses.slice().reverse().map((entry) =>
+              new Option(`${stamp(entry.mid_utc)} · ${entry.satellite}`, entry.id)));
+          passes.value = selectedPass;
+          if (active && toggle.checked) renderHSAF();
+        } else {
+          hsaf = undefined;
+          current = undefined;
+          passBytes = undefined;
+          if (active && toggle.checked) await loadProduct();
+        }
+      },
+      activate, selectCell,
+    };
   }
   window.KiriMoisture = { create };
 })();

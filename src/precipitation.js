@@ -17,7 +17,7 @@
     pane.style.zIndex = 395;
     pane.style.pointerEvents = "none";
     let active = false, forecast, geometry, lookup, layer, selectedId, loadedAt = 0, lastStatus = {};
-    let pending;
+    let pending, archived = false, archivedAt = null;
 
     function valid(data, grid) {
       if (data.parameter !== "tp" || data.unit !== "0.1 mm" ||
@@ -31,6 +31,7 @@
       }
     }
     async function refresh() {
+      if (archived) return;
       if (pending) return pending;
       pending = (async () => {
         try {
@@ -79,8 +80,9 @@
       if (active && toggle.checked) layer.addTo(map);
       const end = new Date(Date.parse(forecast.start_utc) + Number(period.value) * 3600000).toISOString();
       meta.textContent = `Periods ${stamp(forecast.start_utc)}–${stamp(end)} · Izdošana (datnes laiks) ${stamp(forecast.issued_at_utc)} · Atjaunināts ${stamp(forecast.updated_at_utc)}`;
-      const age = (Date.now() - Date.parse(forecast.issued_at_utc)) / 3600000;
-      const stale = age > 12 || Date.now() > Date.parse(forecast.start_utc) + 3600000;
+      const evaluated = archivedAt ? Date.parse(archivedAt) : Date.now();
+      const age = (evaluated - Date.parse(forecast.issued_at_utc)) / 3600000;
+      const stale = age > 12 || evaluated > Date.parse(forecast.start_utc) + 3600000;
       warning.textContent = lastStatus.ok === false
         ? `Pēdējā atjaunošana neizdevās (${stamp(lastStatus.attempted_at_utc)}); rāda pēdējo derīgo prognozi. ${lastStatus.message || ""}`
         : stale ? `Prognoze novecojusi (${number.format(Math.max(0, age))} h kopš izdošanas); periods sākas pagātnē.` : "";
@@ -129,6 +131,22 @@
       }
     }, 60_000);
     return {
+      async setArchive(bundle) {
+        archived = !!bundle;
+        archivedAt = bundle?.capturedAt || null;
+        if (bundle) {
+          valid(bundle.forecast, bundle.geometry);
+          forecast = bundle.forecast;
+          geometry = bundle.geometry;
+          lookup = new Map(geometry.cells.map((row) => [String(row[0]), row[1]]));
+          lastStatus = { ok: true };
+          loadedAt = Date.now();
+          render();
+        } else {
+          forecast = undefined;
+          await refresh();
+        }
+      },
       activate(value) {
         active = value;
         if (active && toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60_000)) refresh();

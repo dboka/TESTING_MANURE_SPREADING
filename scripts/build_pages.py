@@ -20,6 +20,8 @@ FILES = (
     "data/precipitation/forecast.json",
     "data/precipitation/status.json",
     "data/nightly/status.json",
+    "data/operational/index.json",
+    "data/operational/status.json",
     "data/frost/latest.json",
     "data/frost/stations.json",
 )
@@ -32,6 +34,8 @@ DIRECTORIES = (
     "data/hsaf",
     "data/ifs",
     "data/forecast_history",
+    "data/operational/objects",
+    "data/operational/snapshots",
 )
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 

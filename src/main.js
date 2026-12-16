@@ -56,6 +56,8 @@ const frostControls = document.querySelector("#frostControls");
 const frostDate = document.querySelector("#frostDate");
 const frostStations = document.querySelector("#frostStations");
 const status = document.querySelector("#status");
+const operationsSummary = document.querySelector("#operationsSummary");
+const operationsDatasets = document.querySelector("#operationsDatasets");
 const riskView = document.querySelector("#riskView");
 const whyView = document.querySelector("#whyView");
 const viewButton = document.querySelector("#viewButton");
@@ -127,6 +129,7 @@ let viewMode = "risk";
 let activeModel = "snow";
 let archiveEntries = [];
 let selectedArchive;
+let operationalRiskBins;
 let mapDataSequence = 0;
 
 const localDateFormatter = new Intl.DateTimeFormat("en-CA", {
@@ -148,6 +151,43 @@ function evaluationNow() {
 function showStatus(message) {
   status.textContent = message;
   status.hidden = !message;
+}
+
+const operationStamp = new Intl.DateTimeFormat("lv-LV", {
+  timeZone: "Europe/Riga", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+
+async function loadOperationalStatus() {
+  try {
+    const response = await fetch(`${DATA_ROOT}/operational/status.json`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    operationsSummary.textContent = `Pēdējā publicētā pārbaude ${operationStamp.format(new Date(data.validated_at_utc))} · nākamā plānota ${operationStamp.format(new Date(data.next_check_utc))} · ${data.workflow_state === "ready" ? "dati pārbaudīti" : "daļai avotu ir problēma"}`;
+    const labels = { snow: "Sniegs", precipitation: "Nokrišņi", hsaf_h28: "H28", ifs: "IFS", frost: "Augsnes temperatūra" };
+    operationsDatasets.replaceChildren(...Object.entries(labels).map(([name, label]) => {
+      const state = data.datasets?.[name];
+      const row = document.createElement("li");
+      const title = document.createElement("span");
+      const value = document.createElement("strong");
+      title.textContent = label;
+      value.textContent = state?.source_time_utc
+        ? `${operationStamp.format(new Date(state.source_time_utc))}${state.fresh ? "" : " · novecojis"}${state.ok === false ? " · kļūda" : ""}`
+        : "Nav datu";
+      if (!state?.fresh || state?.ok === false) value.classList.add("stale");
+      row.append(title, value);
+      return row;
+    }), (() => {
+      const row = document.createElement("li");
+      const title = document.createElement("span");
+      const value = document.createElement("strong");
+      title.textContent = "Lauka mitruma sensori";
+      value.textContent = "Vēl nav uzstādīti";
+      row.append(title, value);
+      return row;
+    })());
+  } catch (error) {
+    operationsSummary.textContent = `Atjaunošanas statuss nav pieejams: ${error.message}`;
+  }
 }
 
 function showInfo(label, title, detail) {
@@ -977,7 +1017,7 @@ function updateSnowTimeLabel() {
     : "";
   const lastHourEnd = new Date(Date.parse(snowForecast.last_hour_utc) + 3600000).toISOString();
   snowTimeExtent.textContent = selectedArchive
-    ? `Dienas arhīvs · prognozes versija ${KiriSnow.timeLabel(selectedArchive.snow_version_time_utc)} · augsne ${selectedArchive.frost_observed_date}${age}`
+    ? `${selectedArchive.operational ? "Operatīvais arhīvs" : "Dienas arhīvs"} · prognozes versija ${KiriSnow.timeLabel(selectedArchive.snow_version_time_utc)} · augsne ${selectedArchive.frost_observed_date}${age}`
     : `Prognoze līdz ${KiriSnow.timeLabel(lastHourEnd)}${age}`;
   if (snowHourIndex < 0) {
     snowTimeLabel.textContent = "Nav datu šai stundai";
@@ -987,7 +1027,7 @@ function updateSnowTimeLabel() {
   const offset = snowHourIndex - snowFirstIndex;
   const label = KiriSnow.timeLabel(snowForecast.hours[snowHourIndex]).replace(/:(\d{2})$/, ".$1");
   snowTimeLabel.textContent = selectedArchive ? `Arhīvs · ${label}` : `${label} (+${offset} h)`;
-  riskTimeLabel.textContent = `${selectedArchive ? "Dienas arhīvs" : "Izvēlētais laiks"}: ${label}`;
+  riskTimeLabel.textContent = `${selectedArchive ? selectedArchive.operational ? "Operatīvais arhīvs" : "Dienas arhīvs" : "Izvēlētais laiks"}: ${label}`;
 }
 
 function layerMode() {
@@ -998,6 +1038,10 @@ function layerMode() {
 function layerOptions(mode, cells, forecast, config) {
   const options = { mode, forecast, config };
   if (mode === "snow") return options;
+  if (mode === "risk" && selectedArchive?.operational && operationalRiskBins?.length === cells.length) {
+    options.cellBins = operationalRiskBins;
+    return options;
+  }
   const bins = new Uint8Array(cells.length);
   if (mode === "frost") {
     for (let i = 0; i < cells.length; i++) {
@@ -1082,9 +1126,10 @@ function syncView() {
   frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost" || !selectedCellFeature;
   if (!frostHistoryPanel.hidden) renderFrostHistory();
   showForecastLayer();
-  moisture.activate(viewMode === "why" && activeModel === "moisture");
-  ifs.activate(viewMode === "why" && activeModel === "moisture" && !selectedArchive);
-  precipitation.activate(viewMode === "why" && activeModel === "moisture" && !selectedArchive);
+  const moistureAvailable = !selectedArchive || selectedArchive.operational;
+  moisture.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
+  ifs.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
+  precipitation.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
 }
 
 function advanceExistingSnowHour() {
@@ -1132,7 +1177,21 @@ async function loadSnowMap(snapshot) {
   if (frostData && frostData.latest.geometry_layout_hash !== geometry.point_layout_hash) {
     throw new Error("Sasaluma un sniega režģa versijas nesakrīt");
   }
+  if (snapshot?.entry.operational) {
+    await Promise.all([
+      ifs.setArchive({ forecast: snapshot.ifsForecast, grid: snapshot.ifsGrid,
+        capturedAt: snapshot.entry.captured_at_utc }),
+      precipitation.setArchive({ forecast: snapshot.precipitationForecast, geometry,
+        capturedAt: snapshot.entry.captured_at_utc }),
+      moisture.setArchive({ index: snapshot.hsafIndex, current: snapshot.hsafCurrent,
+        capturedAt: snapshot.entry.captured_at_utc }),
+    ]);
+  } else if (selectedArchive?.operational) {
+    await Promise.all([ifs.setArchive(null), precipitation.setArchive(null), moisture.setArchive(null)]);
+  }
+  if (sequence !== mapDataSequence) return;
   selectedArchive = snapshot?.entry;
+  operationalRiskBins = snapshot?.riskBins;
   if (frostData) applyFrostData(frostData.latest, frostData.stations);
   else {
     frostLatest = undefined;
@@ -1144,7 +1203,10 @@ async function loadSnowMap(snapshot) {
   snowConfig = config;
   let first;
   let last;
-  if (snapshot) {
+  if (snapshot?.entry.operational) {
+    first = forecast.hours.indexOf(snapshot.entry.forecast_hour_utc);
+    last = first;
+  } else if (snapshot) {
     const indices = forecast.hours.map((hour, index) => localDateHour(hour).date === snapshot.entry.date ? index : -1)
       .filter((index) => index >= 0);
     first = indices[0] ?? -1;
@@ -1171,7 +1233,7 @@ async function loadSnowMap(snapshot) {
   } else snowHourIndex = first;
   snowTimeSlider.max = String(maxOffset);
   snowTimeSlider.value = String(Math.max(0, snowHourIndex - first));
-  snowTimeSlider.disabled = first < 0;
+  snowTimeSlider.disabled = first < 0 || !!snapshot?.entry.operational;
   updateSnowTimeLabel();
   const desired = layerMode() || "snow";
   if (!snowMapLayer || snowMapLayer.cells !== cells || snowMapLayer.points !== forecast.points ||
@@ -1207,9 +1269,10 @@ snowTimeSlider.addEventListener("input", () => {
 });
 
 async function loadArchiveIndex() {
-  const [response, historyResponse] = await Promise.all([
+  const [response, historyResponse, operationalResponse] = await Promise.all([
     fetch(`${DATA_ROOT}/archive/index.json`, { cache: "no-store" }),
     fetch(`${DATA_ROOT}/risk_history/index.json`, { cache: "no-store" }),
+    fetch(`${DATA_ROOT}/operational/index.json`, { cache: "no-store" }),
   ]);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
@@ -1223,7 +1286,12 @@ async function loadArchiveIndex() {
   for (const entry of data.snapshots || []) {
     if (entry.config_path) latestByDay.set(entry.date, entry);
   }
-  archiveEntries = [...latestByDay.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const operational = operationalResponse.ok ? await operationalResponse.json() : { snapshots: [] };
+  archiveEntries = [...(operational.snapshots || []).map((entry) => ({
+    ...entry, operational: true, optionValue: `operational:${entry.id}`,
+  })), ...[...latestByDay.values()].map((entry) => ({ ...entry, optionValue: entry.date,
+    captured_at_utc: entry.captured_at_utc || entry.display_end_utc || `${entry.date}T12:00:00Z` }))]
+    .sort((a, b) => b.captured_at_utc.localeCompare(a.captured_at_utc));
   const chosen = snapshotSelect.value;
   const dateLabel = new Intl.DateTimeFormat("lv-LV", {
     timeZone: "Europe/Riga", year: "numeric", month: "short", day: "numeric",
@@ -1231,10 +1299,57 @@ async function loadArchiveIndex() {
   snapshotSelect.replaceChildren(new Option("Aktuāli", "latest"));
   for (const entry of archiveEntries) {
     const label = dateLabel.format(new Date(`${entry.date}T12:00:00Z`));
-    snapshotSelect.add(new Option(`${label} · ${entry.reconstructed ? "tikai sasalums" : "arhīvs"}`, entry.date));
+    const suffix = entry.operational ? operationStamp.format(new Date(entry.slot_local))
+      : entry.reconstructed ? "tikai sasalums" : "dienas arhīvs";
+    snapshotSelect.add(new Option(`${label} · ${suffix}`, entry.optionValue));
   }
-  snapshotSelect.value = archiveEntries.some((entry) => entry.date === chosen) ? chosen : "latest";
+  snapshotSelect.value = archiveEntries.some((entry) => entry.optionValue === chosen) ? chosen : "latest";
   snapshotSelect.disabled = archiveEntries.length === 0;
+}
+
+async function loadOperationalObject(info, binary = false) {
+  const response = await fetch(`${DATA_ROOT}/operational/${info.path}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${info.path}`);
+  if (!window.DecompressionStream) throw new Error("Pārlūks neatbalsta gzip arhīvu");
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  if (bytes.length !== info.bytes) throw new Error(`Arhīva datnes garums nesakrīt: ${info.path}`);
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
+  if (hash !== info.sha256) throw new Error(`Arhīva kontrolsumma nesakrīt: ${info.path}`);
+  return binary ? bytes : JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function loadOperationalSnapshot(entry) {
+  const response = await fetch(`${DATA_ROOT}/operational/${entry.manifest_path}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${entry.manifest_path}`);
+  const manifest = await response.json();
+  if (manifest.id !== entry.id || manifest.cell_count !== 64579) {
+    throw new Error("Operatīvā arhīva manifestā ir nesakritība");
+  }
+  const [forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
+    precipitationForecast, hsafIndex, hsafCurrent] = await Promise.all([
+    loadOperationalObject(manifest.objects.snow),
+    loadOperationalObject(manifest.objects.snow_config),
+    loadOperationalObject(manifest.objects.frost),
+    loadOperationalObject(manifest.objects.stations),
+    loadOperationalObject(manifest.objects.risk_bins, true),
+    loadOperationalObject(manifest.objects.ifs),
+    loadOperationalObject(manifest.objects.ifs_grid),
+    loadOperationalObject(manifest.objects.precipitation),
+    loadOperationalObject(manifest.objects.hsaf_h28),
+    loadOperationalObject(manifest.objects.hsaf_current, true),
+  ]);
+  if (riskBins.length !== manifest.cell_count ||
+      forecast.point_layout_hash !== manifest.grid_layout_hash ||
+      frost.geometry_layout_hash !== manifest.grid_layout_hash) {
+    throw new Error("Operatīvā arhīva režģis nesakrīt");
+  }
+  return { entry: { ...entry, forecast_hour_utc: manifest.forecast_hour_utc,
+      snow_version_time_utc: forecast.version_time_utc,
+      frost_observed_date: frost.date },
+    forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
+    precipitationForecast, hsafIndex, hsafCurrent };
 }
 
 async function loadDailySnapshot(entry) {
@@ -1287,13 +1402,14 @@ snapshotSelect.addEventListener("change", async () => {
       frostDataPromise = undefined;
       await loadSnowMap();
     } else {
-      const entry = archiveEntries.find((item) => item.date === chosen);
+      const entry = archiveEntries.find((item) => item.optionValue === chosen);
       if (!entry) throw new Error("Dienas arhīvs nav atrasts");
-      await loadSnowMap(await loadDailySnapshot(entry));
+      await loadSnowMap(await (entry.operational ? loadOperationalSnapshot(entry) : loadDailySnapshot(entry)));
     }
     showStatus("");
   } catch (error) {
-    snapshotSelect.value = selectedArchive?.date || "latest";
+    console.error("Archive selection failed", error);
+    snapshotSelect.value = selectedArchive?.optionValue || "latest";
     showStatus(`Dienas arhīvu neizdevās atvērt: ${error.message}`);
   } finally {
     snapshotSelect.disabled = archiveEntries.length === 0;
@@ -1339,6 +1455,8 @@ async function start() {
 }
 
 start();
+loadOperationalStatus();
+setInterval(loadOperationalStatus, 10 * 60_000);
 loadArchiveIndex().catch(() => { snapshotSelect.disabled = true; });
 loadRasterLayers();
 loadWaterLayer();

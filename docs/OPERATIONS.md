@@ -1,0 +1,93 @@
+# KIRI operational publication
+
+## Architecture
+
+`.github/workflows/operations.yml` is the only operational schedule. It runs at
+00:35, 06:35, 12:35 and 18:35 in `Europe/Riga`, including daylight saving
+changes, and also supports manual dispatch. One concurrency group serializes
+all runs. A run checks five sources independently, validates the combined
+display data, captures the local time slot, audits public files, builds one
+Pages artifact, commits validated data, and deploys that artifact once.
+
+The static site remains available at its previous deployment if acquisition,
+validation, build or deployment fails. A source failure retains that source's
+last complete product and marks it failed or stale. GitHub Pages switches to a
+complete artifact at deployment; the workflow never publishes intermediate
+source files to Pages. The repository commit is the durable source of the
+artifact and the immutable archive.
+
+| Source | Acquirer | Validation and display unit |
+| --- | --- | --- |
+| LVĢMC snow | `scripts/update_snow.py` | Complete hourly section, 0.1 cm; `-1` means no data |
+| LVĢMC precipitation | `scripts/update_precipitation.py` | Complete 24/48/72/120 h totals, 0.1 mm |
+| H SAF H28 | `scripts/update_hsaf_h28.py` | Complete NetCDF passes, flags and land cover; relative saturation % |
+| ECMWF IFS | `scripts/update_ifs.py` | Complete 25 step 0–72 h cycle; 0.1 volumetric % |
+| 15 cm soil temperature | `scripts/update_frost.py` | Six station daily observation, IDW power 2, 0.001 °C |
+| In situ moisture | None yet | No sensors installed; explicitly unavailable |
+
+Snow, precipitation and frost use the existing 64,579 cell KIRI decision grid.
+H28 is sampled at cell centres with its original processing flags. IFS keeps
+the original 0.1° forecast values and only uses the 1 km cells for display;
+its extra boundary cells have separate negative IDs. The operational risk
+snapshot uses the same snow and frost classification as `src/risk.js`. Moisture
+has no risk threshold and remains unassessed. Missing snow or frost never
+becomes a clear risk classification. A source timestamp, age, threshold and
+success state appear in `data/operational/status.json` and on the map.
+
+## Secrets and dependencies
+
+The workflow uses repository secrets `HSAF_USER`, `HSAF_PASSWORD`,
+`CLIDATA_ORACLE_USER`, `CLIDATA_ORACLE_PASSWORD` and `CLIDATA_ORACLE_DSN`.
+Secrets are injected into the runner environment; they are absent from this
+repository and from clones. A runner must be able to reach the Oracle endpoint.
+The frost script uses Python `oracledb` in thin mode on GitHub Actions. If
+the endpoint rejects that connection, the previous public frost data remains
+visible and the run reports a degraded state. The local PC is not used by the
+public workflow. Existing Windows tasks can continue serving the separate
+localhost map.
+
+Python packages are pinned by compatible major ranges in
+`requirements-public.txt`; Python 3.12 and the GitHub hosted Ubuntu runner
+provide the runtime. No raw CLIDATA records, database credentials, GRIB,
+NetCDF or downloaded CSV are published. `scripts/audit_public.py` enforces the
+allowlist before deployment.
+
+## Archive and storage
+
+Every Riga slot has one immutable manifest at
+`data/operational/snapshots/YYYY-MM-DD/HH35.json`. A retry retains that
+manifest and does not create another snapshot. The manifest includes the
+capture and source times, freshness, outcome, grid layout, station flags, H28
+processing flags, method and cell risk counts. It references gzip objects in
+`data/operational/objects/` by SHA-256 of their uncompressed bytes. Identical
+input layers are stored once across slots. Frost's generation timestamp is
+kept in the manifest while its unchanged surface can reuse an object.
+
+The archived objects contain snow, precipitation, IFS and frost display data,
+the IFS grid, H28 index and current flag bytes, station observations, the snow
+configuration, and one byte per cell for the captured risk class. The existing
+daily archive and forecast history remain available for earlier dates. The
+map selector lists the four operational slots and the older daily entries.
+Archived moisture and precipitation layers are read from the same slot as
+the risk map.
+
+## Monitoring and recovery
+
+The map shows the latest validated publication, next scheduled check, each
+source time and stale or failed state. The workflow logs each source attempt
+as a JSON line with duration and outcome. Each source gets one retry after a
+short delay. A failed or degraded run opens or updates the GitHub issue
+`KIRI operational update needs attention`; a healthy run closes it.
+
+To retry, dispatch **KIRI operational update** from GitHub Actions. The same
+slot will not duplicate its snapshot. Inspect `data/operational/status.json`
+and the run log for the failed source. If a secret expires, rotate that
+repository secret and dispatch the workflow again. If a bad deployment must
+be rolled back, restore the previous validated data commit on `main` and
+dispatch the workflow; Pages will be rebuilt from that state. Keep the
+snapshot objects referenced by the archive index when pruning old data.
+
+The operational schedule was enabled only after local tests, a full real
+source run, the public audit, a Pages build, and a successful manual GitHub
+Actions pilot. GitHub scheduled events can be delayed; the map's timestamps
+are the authoritative record of what was actually checked and published.

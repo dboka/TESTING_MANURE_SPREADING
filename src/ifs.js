@@ -93,7 +93,7 @@
     }));
     let active = false, forecast, grid, lookup, fastLayer, borderLayer;
     let fastCells = [], borderRows = [], edgeRows = [], fastBins;
-    let selectedId, loadedAt = 0, pending, lastStatus;
+    let selectedId, loadedAt = 0, pending, lastStatus, archived = false, archivedAt = null;
     let edgePopup;
 
     const CanvasLayer = L.Layer.extend({
@@ -207,6 +207,7 @@
       }
     }
     async function refresh() {
+      if (archived) return;
       if (pending) return pending;
       pending = (async () => {
         try {
@@ -257,8 +258,8 @@
       if (lastStatus?.ok === false) {
         warning.textContent = `IFS atjaunošana neizdevās (${stamp(lastStatus.attempted_at_utc)}); redzama pēdējā derīgā prognoze. ${lastStatus.message || ""}`;
         warning.hidden = false;
-      } else if (Date.now() - Date.parse(forecast.cycle_utc) > 18 * 3600000 ||
-          Date.now() > Date.parse(forecast.valid_times_utc.at(-1))) {
+      } else if ((archivedAt ? Date.parse(archivedAt) : Date.now()) - Date.parse(forecast.cycle_utc) > 18 * 3600000 ||
+          (archivedAt ? Date.parse(archivedAt) : Date.now()) > Date.parse(forecast.valid_times_utc.at(-1))) {
         warning.textContent = "IFS prognoze var būt novecojusi; redzama pēdējā derīgā versija.";
         warning.hidden = false;
       }
@@ -320,6 +321,25 @@
       if (active && toggle.checked && Date.now() - loadedAt > 10 * 60000) refresh();
     }, 60000);
     return {
+      async setArchive(bundle) {
+        archived = !!bundle;
+        archivedAt = bundle?.capturedAt || null;
+        if (bundle) {
+          validate(bundle.forecast, bundle.grid);
+          forecast = bundle.forecast;
+          if (grid !== bundle.grid) prepareGrid(bundle.grid);
+          grid = bundle.grid;
+          lastStatus = { ok: true };
+          slider.value = "0";
+          slider.disabled = false;
+          loadedAt = Date.now();
+          warning.hidden = true;
+          render();
+        } else {
+          forecast = undefined;
+          await refresh();
+        }
+      },
       activate(value) {
         active = value;
         if (active && toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60000)) refresh();

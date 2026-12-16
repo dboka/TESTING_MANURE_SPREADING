@@ -10,22 +10,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
-    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", ".github/workflows/ifs-forecast.yml", "README.md", "index.html", "forecast-history.html",
+    ".gitignore", ".github/workflows/pages.yml", ".github/workflows/lvgmc-forecasts.yml", ".github/workflows/ifs-forecast.yml", ".github/workflows/operations.yml", "README.md", "docs/OPERATIONS.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
     "data/snow/config.json", "data/snow/forecast.json",
     "data/precipitation/forecast.json", "data/precipitation/status.json",
     "data/nightly/status.json",
+    "data/operational/index.json", "data/operational/status.json",
     "data/frost/latest.json", "data/frost/stations.json",
     "scripts/audit_public.py", "scripts/build_pages.py",
     "scripts/update_snow.py", "scripts/snow_history.py",
     "scripts/update_precipitation.py", "scripts/update_lvgmc.py", "scripts/test_update_precipitation.py",
     "scripts/import_hsaf.py", "scripts/update_hsaf_h28.py", "scripts/update_nightly.py",
     "scripts/update_ifs.py", "scripts/update_ifs_job.py",
+    "scripts/operational.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
+    "scripts/test_operational.py",
+    "scripts/test_risk_parity.js",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
             "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
-            "data/forecast_history/", "data/ifs/")
+            "data/forecast_history/", "data/ifs/", "data/operational/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)
 
@@ -73,6 +77,16 @@ def main() -> None:
         relative = f"data/hsaf/{entry['path']}"
         if not entry["path"].startswith("overpasses/") or relative not in tracked:
             raise RuntimeError(f"Missing H28 overpass: {relative}")
+    operational = json.loads((ROOT / "data/operational/index.json").read_text(encoding="utf-8"))
+    for entry in operational["snapshots"]:
+        relative = f"data/operational/{entry['manifest_path']}"
+        if relative not in tracked:
+            raise RuntimeError(f"Missing operational snapshot: {relative}")
+        manifest = json.loads((ROOT / relative).read_text(encoding="utf-8"))
+        for value in manifest["objects"].values():
+            asset = f"data/operational/{value['path']}"
+            if asset not in tracked:
+                raise RuntimeError(f"Missing operational object: {asset}")
     print(f"Audited {len(paths)} public tracked files; raw sources and connection details excluded")
 
 

@@ -7,16 +7,16 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=ifs-1" />
+    <link rel="stylesheet" href="src/styles.css?v=operations-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=snow-restriction-1"></script>
     <script defer src="src/snow-map.js?v=ifs-fast-1"></script>
     <script defer src="src/snow-map-webgl.js?v=ifs-fast-1"></script>
-    <script defer src="src/moisture.js?v=ifs-1"></script>
-    <script defer src="src/ifs.js?v=ifs-fast-1"></script>
-    <script defer src="src/precipitation.js?v=ifs-1"></script>
-    <script defer src="src/main.js?v=ifs-fast-1"></script>
+    <script defer src="src/moisture.js?v=operations-1"></script>
+    <script defer src="src/ifs.js?v=operations-1"></script>
+    <script defer src="src/precipitation.js?v=operations-1"></script>
+    <script defer src="src/main.js?v=operations-1"></script>
   </head>
   <body>
     <main class="app">
@@ -44,6 +44,11 @@
           <span><i class="risk-insufficient"></i>Nepietiek datu</span>
         </div>
         <p class="sidebar-note">Prognoze ir brīdinājums. Lauka faktiskie apstākļi jāpārbauda pirms izkliedes.</p>
+        <details class="operations" open>
+          <summary>Datu atjaunošana</summary>
+          <p id="operationsSummary" class="sidebar-note">Ielādē atjaunošanas statusu…</p>
+          <ul id="operationsDatasets" aria-label="Datu avotu aktualitāte"></ul>
+        </details>
       </section>
 
       <section id="whyView" class="sidebar why-view" aria-label="Pamatojums" hidden>

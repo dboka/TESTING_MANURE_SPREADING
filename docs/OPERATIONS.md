@@ -42,7 +42,7 @@ success state appear in `data/operational/status.json` and on the map.
 The workflow uses repository secrets `HSAF_USER` and `HSAF_PASSWORD`. Secrets
 are injected into the runner environment; they are absent from this repository
 and from clones. A workstation task reads CLIDATA and pushes only derived files to `main` at
-the four Riga slots. It reads access settings from the existing local configuration.
+00:25, 06:25, 12:25 and 18:25 Riga time, ten minutes before the four publication slots. It reads access settings from the existing local configuration.
 The GitHub runner refreshes the derived files from `main` before capturing a
 slot. It retains the last valid product and reports stale or missing data if
 the workstation is offline. The workstation uses the existing local interpolation
@@ -96,3 +96,8 @@ The operational schedule was enabled after local tests, a public-source run,
 the public audit, a Pages build, and a successful manual GitHub Actions pilot.
 GitHub scheduled events can be delayed; the map's timestamps are the
 authoritative record of what was actually checked and published.
+
+Thermal reconstructions for the existing map selector entries are built with
+`scripts/build_thermal_history.py`. They retain categories and cell metrics under
+`data/thermal/history/`, with an explicit reconstruction label in the map.
+Future operational manifests store full thermal metrics as a content-addressed object.

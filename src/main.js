@@ -120,6 +120,7 @@ let frostDataPromise;
 let frostDataLoadedAt = 0;
 let frostLatest;
 let thermalLatest;
+let thermalHistoryEntries = {};
 let thermalRenderSequence = 0;
 let frostCellIndex;
 let frostStationLayer;
@@ -515,7 +516,7 @@ function renderThermalCell() {
   thermalCell.append(title, reason, soilState);
   if (!data) return;
   const stamp = document.createElement("p");
-  stamp.textContent = `Novērojumi līdz ${KiriSnow.timeLabel(data.data_time_utc)} · atjaunots ${KiriSnow.timeLabel(data.generated_at_utc)}`;
+  stamp.textContent = `${data.reconstructed ? "Vēsturisks pārrēķins · " : ""}Novērojumi līdz ${KiriSnow.timeLabel(data.data_time_utc)} · aprēķināts ${KiriSnow.timeLabel(data.generated_at_utc)}`;
   thermalCell.append(stamp);
   const detail = document.createElement("div");
   thermalCell.append(detail);
@@ -524,7 +525,7 @@ function renderThermalCell() {
     return;
   }
   detail.textContent = "Ielādē šūnas aprēķinus…";
-  KiriFrost.metrics(`${DATA_ROOT}/thermal`, data).then(view => {
+  KiriFrost.metrics(data.metrics_root || `${DATA_ROOT}/thermal`, data).then(view => {
     if (sequence !== thermalRenderSequence) return;
     detail.replaceChildren();
     KiriFrost.metricDetails(detail, data, view, assessment.index);
@@ -1179,7 +1180,7 @@ function syncView() {
   soilControls.hidden = !frostActive || !toggleSoil.checked;
   const current = KiriFrost.fresh(thermalLatest, evaluationNow());
   thermalDate.textContent = thermalLatest
-    ? `Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}${current ? "" : " · novecojuši"}`
+    ? `${thermalLatest.reconstructed ? "Vēsturisks pārrēķins · " : ""}Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}${current ? "" : " · novecojuši"}`
     : selectedArchive ? "Šim laikam termiskā klasifikācija nav saglabāta." : "Novērtējums nav pieejams.";
   if (!selectedCellFeature && frostActive) {
     modelStatuses.frost.textContent = current ? "Izvēlieties šūnu" : KiriFrost.labels[KiriFrost.unknown];
@@ -1361,13 +1362,15 @@ snowTimeSlider.addEventListener("input", () => {
 });
 
 async function loadArchiveIndex() {
-  const [response, historyResponse, operationalResponse] = await Promise.all([
+  const [response, historyResponse, operationalResponse, thermalHistoryResponse] = await Promise.all([
     fetch(`${DATA_ROOT}/archive/index.json`, { cache: "no-store" }),
     fetch(`${DATA_ROOT}/risk_history/index.json`, { cache: "no-store" }),
     fetch(`${DATA_ROOT}/operational/index.json`, { cache: "no-store" }),
+    fetch(`${DATA_ROOT}/thermal/history/index.json`, { cache: "no-store" }),
   ]);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
+  thermalHistoryEntries = thermalHistoryResponse.ok ? (await thermalHistoryResponse.json()).entries : {};
   const latestByDay = new Map();
   if (historyResponse.ok) {
     const history = await historyResponse.json();
@@ -1420,7 +1423,7 @@ async function loadOperationalSnapshot(entry) {
     throw new Error("Operatīvā arhīva manifestā ir nesakritība");
   }
   const [forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
-    precipitationForecast, hsafIndex, hsafCurrent, thermal] = await Promise.all([
+    precipitationForecast, hsafIndex, hsafCurrent, thermal, thermalMetrics] = await Promise.all([
     loadOperationalObject(manifest.objects.snow),
     loadOperationalObject(manifest.objects.snow_config),
     loadOperationalObject(manifest.objects.frost),
@@ -1432,12 +1435,14 @@ async function loadOperationalSnapshot(entry) {
     loadOperationalObject(manifest.objects.hsaf_h28),
     loadOperationalObject(manifest.objects.hsaf_current, true),
     manifest.objects.thermal ? loadOperationalObject(manifest.objects.thermal) : null,
+    manifest.objects.thermal_metrics ? loadOperationalObject(manifest.objects.thermal_metrics, true) : null,
   ]);
   if (riskBins.length !== manifest.cell_count ||
       forecast.point_layout_hash !== manifest.grid_layout_hash ||
       frost.geometry_layout_hash !== manifest.grid_layout_hash) {
     throw new Error("Operatīvā arhīva režģis nesakrīt");
   }
+  if (thermal && thermalMetrics) thermal.archived_metrics = thermalMetrics;
   return { entry: { ...entry, forecast_hour_utc: manifest.forecast_hour_utc,
       snow_version_time_utc: forecast.version_time_utc,
       frost_observed_date: frost.date },
@@ -1497,7 +1502,15 @@ snapshotSelect.addEventListener("change", async () => {
     } else {
       const entry = archiveEntries.find((item) => item.optionValue === chosen);
       if (!entry) throw new Error("Dienas arhīvs nav atrasts");
-      await loadSnowMap(await (entry.operational ? loadOperationalSnapshot(entry) : loadDailySnapshot(entry)));
+      const snapshot = await (entry.operational ? loadOperationalSnapshot(entry) : loadDailySnapshot(entry));
+      const history = thermalHistoryEntries[chosen];
+      if (history) {
+        const root = `${DATA_ROOT}/thermal/history/${history.path}`;
+        const response = await fetch(`${root}/latest.json`);
+        if (!response.ok) throw new Error("Termiskā modeļa vēsture nav pieejama");
+        snapshot.thermal = { ...await response.json(), metrics_root: root };
+      }
+      await loadSnowMap(snapshot);
     }
     showStatus("");
   } catch (error) {

@@ -38,6 +38,7 @@ DIRECTORIES = (
     "data/hsaf",
     "data/ifs",
     "data/forecast_history",
+    "data/thermal/history",
     "data/operational/objects",
     "data/operational/snapshots",
 )

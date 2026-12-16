@@ -114,7 +114,7 @@ def sync_thermal_feed(slot):
                                 "data/thermal", "data/frost/latest.json", "data/frost/stations.json",
                                 "data/frost/history"], cwd=ROOT, check=True, capture_output=True)
             data = json.loads((DATA / "thermal/latest.json").read_text(encoding="utf-8"))
-            ready = parse(data["generated_at_utc"]) >= slot.astimezone(timezone.utc)
+            ready = parse(data["generated_at_utc"]) >= slot.astimezone(timezone.utc) - timedelta(minutes=10)
             if ready:
                 message = "Derived CLIDATA assessment received from workstation"
                 break
@@ -221,7 +221,7 @@ def risk_bins(products: dict, captured: datetime) -> tuple[bytes, str | None, di
 
 def store_object(name: str, raw: bytes) -> dict:
     digest = hashlib.sha256(raw).hexdigest()
-    suffix = ".bin.gz" if name in ("hsaf_current", "risk_bins") else ".json.gz"
+    suffix = ".bin.gz" if name in ("hsaf_current", "risk_bins", "thermal_metrics") else ".json.gz"
     relative = f"objects/{digest}{suffix}"
     target = OPERATIONAL / relative
     if not target.exists():
@@ -252,9 +252,12 @@ def capture(slot: datetime, now: datetime, products: dict, freshness: dict, outc
             raw = json.dumps(stable, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         objects[name] = store_object(name, raw)
     if products.get("thermal"):
-        thermal = {key: value for key, value in products["thermal"].items()
-                   if key not in {"metrics", "metrics_sha256"}}
+        thermal = dict(products["thermal"])
         objects["thermal"] = store_object("thermal", json.dumps(thermal, separators=(",", ":")).encode())
+        raw_metrics = (DATA / "thermal/metrics.bin.gz").read_bytes()
+        if hashlib.sha256(raw_metrics).hexdigest() != thermal["metrics_sha256"]:
+            raise ValueError("Thermal metrics and categories differ")
+        objects["thermal_metrics"] = store_object("thermal_metrics", gzip.decompress(raw_metrics))
     objects["snow_config"] = store_object("snow_config", (DATA / "snow/config.json").read_bytes())
     objects["ifs_grid"] = store_object("ifs_grid", (DATA / "ifs/grid.json").read_bytes())
     objects["hsaf_current"] = store_object("hsaf_current", (DATA / "hsaf/current.bin").read_bytes())

@@ -23,7 +23,8 @@
 
   function fresh(data, now) {
     if (!data) return false;
-    const age = (now - Date.parse(data.data_time_utc)) / hourMs;
+    const reference = data.reconstructed ? Date.parse(data.reference_time_utc) : now;
+    const age = (reference - Date.parse(data.data_time_utc)) / hourMs;
     return age >= 0 && age < data.stale_after_hours;
   }
 
@@ -40,6 +41,8 @@
       metricKey = data.metrics_sha256;
       const key = metricKey;
       metricPromise = (async () => {
+        if (data.archived_metrics) return new DataView(data.archived_metrics.buffer,
+          data.archived_metrics.byteOffset, data.archived_metrics.byteLength);
         const response = await fetch(`${path}/metrics.bin.gz?v=${key}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const compressed = await response.arrayBuffer();

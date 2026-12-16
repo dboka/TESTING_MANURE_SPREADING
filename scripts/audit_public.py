@@ -28,11 +28,11 @@ EXACT = {
     "scripts/test_risk_parity.js",
     "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",
     "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/publish_thermal_local.py",
-    "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
+    "scripts/build_thermal_history.py", "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
     "data/thermal/checkpoint.npz", "data/thermal/metrics.bin.gz",
 }
 PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
-            "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
+            "data/thermal/history/", "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
             "data/forecast_history/", "data/ifs/", "data/operational/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
 CONNECTION_PATTERN = re.compile(r"postgres|password|passwd|secret|jdbc|dsn|db_host|db_user|connection|C:\\\\Users\\\\", re.I)

@@ -102,6 +102,23 @@ Thermal reconstructions for the existing map selector entries are built with
 `data/thermal/history/`, with an explicit reconstruction label in the map.
 Future operational manifests store full thermal metrics as a content-addressed object.
 
+The separate **Sasaluma snapshoti** button opens thermal-only publication slots
+with a selector, a time slider and previous/next controls. It displays the six
+thermal categories and cell metrics, without calculating or displaying total risk.
+The workstation archives each prepared :25 product for its :35 Riga publication
+slot in `data/thermal/history/slots/<UTC-slot>/`. The index marks these entries
+with `thermal_snapshot`; their historical freshness uses the slot reference time.
+Each slot stores only derived `latest.json` and `metrics.bin.gz`, independently
+of forecast acquisition and combined-risk snapshots.
+
+The 19 slots from 2026-12-13 00:35 to 2026-12-17 12:35 Riga time were replayed
+with `scripts/build_frost_snapshots.py`. These are explicitly marked historical
+reconstructions, not captures of the original publication. The replay initializes
+from August and advances the same hourly equations once, emitting each slot
+using only observations up to that slot and previously completed soil-temperature
+days. Current source records can include later corrections. A captured slot takes
+precedence over a reconstruction and is retained on retries.
+
 The workstation now requests the publication workflow directly after a successful
 push of its derived assessment. A product prepared at :25 waits until :35 before
 requesting publication. The request uses the workstation's existing Git credential

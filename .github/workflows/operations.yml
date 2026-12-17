@@ -85,9 +85,10 @@ jobs:
           python scripts/test_ssm.py
           node scripts/test_risk_parity.js
           node scripts/test_thermal_history.js
+          node scripts/test_frost_snapshots.js
       - name: Stage and audit public data
         run: |
-          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/ssm data/risk_history data/forecast_history data/operational data/nightly
+          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/ssm data/risk_history data/forecast_history data/operational data/nightly data/thermal
           python scripts/audit_public.py
           git diff --cached --check
       - name: Build one complete Pages artifact

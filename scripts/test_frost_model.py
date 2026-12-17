@@ -23,6 +23,65 @@ UTC = timezone.utc
 
 
 class ThermalTest(unittest.TestCase):
+    def test_slot_replay_matches_individual_cutoffs_and_archive_integrity(self):
+        from thermal_snapshots import slots_between, archive_product, publication_slot
+        import gzip
+        from zoneinfo import ZoneInfo
+        riga = ZoneInfo("Europe/Riga")
+        slots = list(slots_between(datetime(2026, 12, 13, 0, 35, tzinfo=riga),
+                                   datetime(2026, 12, 17, 12, 35, tzinfo=riga)))
+        self.assertEqual(len(slots), 19)
+        self.assertEqual(publication_slot(slots[-1].replace(minute=25)), slots[-1])
+        spring = list(slots_between(datetime(2026, 3, 29, 0, 35, tzinfo=riga),
+                                    datetime(2026, 3, 29, 18, 35, tzinfo=riga)))
+        self.assertEqual([s.hour for s in spring], [0, 6, 12, 18])
+        begin = datetime(2026, 8, 1, tzinfo=UTC)
+        stop = begin + timedelta(days=9)
+        config = deepcopy(C)
+        config["warmup_hours"] = 24
+        config["kriging"]["families"] = {}
+        xy = np.array([[0, 0], [3000, 3000]])
+        stations = {"A": xy[0], "B": xy[1]}
+        geo = [1, 2], xy, "snapshot-test"
+        deep = {"date": "2026-01-01", "stations": []}
+        hours = {}
+        for offset in range(9*24+1):
+            at = begin + offset*HOUR
+            air, snow, rain = (-4, 8, 0) if offset < 8*24 else (4, max(0, 8-(offset-8*24)/2), .1)
+            hours[at.strftime("%Y.%m.%d %H:%M:%S")] = {(code, key): value
+                for code, value in (("HTDRY", air), ("HSNOW", snow), ("HPRAB", rain)) for key in stations}
+        cutoffs = [stop - n*HOUR + timedelta(minutes=35) for n in (18, 12, 6, 0)]
+        collected = {}
+        def capture(meta, metrics, reference):
+            collected[reference] = meta, {k: v.copy() for k,v in metrics.items()}
+        with TemporaryDirectory() as folder:
+            output = Path(folder)
+            summarize(hours, cutoffs[-1], output, config, "test", stations, geo, deep,
+                      snapshot_stops=cutoffs, on_snapshot=capture)
+            for cutoff in cutoffs:
+                # Exclude every future record and verify each replay result independently.
+                truncated = {k:v for k,v in hours.items() if k <= cutoff.strftime("%Y.%m.%d %H:%M:%S")}
+                meta, metrics, cp = summarize(truncated, cutoff, output, config, "test", stations, geo, deep)
+                self.assertEqual(meta["classes"], collected[cutoff][0]["classes"])
+                for name, value in metrics.items():
+                    np.testing.assert_allclose(value, collected[cutoff][1][name], rtol=0, atol=1e-6, equal_nan=True)
+            # Use a valid local publication slot and a same-hour derived product.
+            slot = datetime(2026, 8, 10, 0, 35, tzinfo=riga)
+            meta["data_time_utc"] = slot.astimezone(UTC).replace(minute=0).isoformat()
+            publish(output, meta, metrics, cp, slot-timedelta(minutes=10))
+            compressed = (output / "metrics.bin.gz").read_bytes()
+            index, written = archive_product(output / "history", meta, compressed, slot, reconstructed=True)
+            key = next(iter(index["entries"]))
+            self.assertTrue(index["entries"][key]["reconstructed"])
+            index, written = archive_product(output / "history", meta, compressed, slot)
+            self.assertFalse(index["entries"][key]["reconstructed"])
+            _, written = archive_product(output / "history", meta, compressed, slot, reconstructed=True)
+            self.assertEqual(written, [])
+            with self.assertRaises(ValueError):
+                archive_product(output / "bad", {**meta, "data_time_utc": "2099-01-01T00:00:00Z"}, compressed, slot)
+            with self.assertRaises(ValueError):
+                archive_product(output / "bad", meta, gzip.compress(b"wrong"), slot)
+
     def test_daily_archive_targets_have_fixed_riga_noon(self):
         from build_thermal_history import targets
         from datetime import date

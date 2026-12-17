@@ -23,7 +23,7 @@
 
   function fresh(data, now) {
     if (!data) return false;
-    const reference = data.reconstructed ? Date.parse(data.reference_time_utc) : now;
+    const reference = data.reconstructed || data.thermal_snapshot ? Date.parse(data.reference_time_utc) : now;
     const age = (reference - Date.parse(data.data_time_utc)) / hourMs;
     return age >= 0 && age < data.stale_after_hours;
   }

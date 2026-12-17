@@ -450,6 +450,17 @@ function renderSelectedCell() {
   if (!selectedCellContext || !selectedCellFeature) return;
   const { point, forecast, config, match, cellId } = selectedCellContext;
   const now = evaluationNow();
+  if (selectedArchive?.frostSnapshot) {
+    selectedCellContext.result = null;
+    cellResult.className = "cell-result";
+    resultStatus.textContent = "";
+    resultReasons.replaceChildren();
+    resultMeta.textContent = "";
+    whyCellButton.hidden = true;
+    frostHistoryPanel.hidden = true;
+    renderThermalCell();
+    return;
+  }
   const snowResult = KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, cellId, now);
   const result = withFrostModel(snowResult, cellId, now);
   selectedCellContext.result = result;
@@ -1158,11 +1169,18 @@ function showForecastLayer() {
 }
 
 function syncView() {
+  const frostSnapshot = !!selectedArchive?.frostSnapshot;
+  document.body.classList.toggle("frost-snapshot-only", frostSnapshot);
+  document.querySelector(".topbar h1").textContent = frostSnapshot ? "Sasaluma modelis" : "Izkliedes risks";
+  viewButton.hidden = frostSnapshot;
+  snapshotSelect.disabled = frostSnapshot || archiveEntries.length === 0;
   riskView.hidden = viewMode !== "risk";
   whyView.hidden = viewMode !== "why";
   viewButton.textContent = viewMode === "risk" ? "Kāpēc?" : "Atpakaļ uz risku";
   whyCellButton.hidden = viewMode !== "risk";
-  const historyNotice = selectedArchive?.reconstructed
+  const historyNotice = frostSnapshot
+    ? `${selectedArchive.reconstructed ? "Vēsturisks pārrēķins" : "Saglabāts sasaluma modelis"} uz ${operationStamp.format(new Date(selectedArchive.captured_at_utc))}. Izmantoti novērojumi līdz šim termiņam.`
+    : selectedArchive?.reconstructed
     ? selectedArchive.thermalOnly
       ? "Sasaluma modeļa vēsturisks pārrēķins · plkst. 12.00 Rīgā. Izmantoti tikai novērojumi līdz šim laikam; iesildīšana no 1. augusta. Tā nav tolaik izdotā prognoze."
       : `Atjaunots no ${selectedArchive.frost_observed_date} 15 cm temperatūras. Sniega prognozes arhīva nav; pelēkās šūnās trūkst datu kopējam riskam.`
@@ -1602,6 +1620,28 @@ loadSnowMap().catch((error) => {
   riskTimeLabel.textContent = "Prognozes dati nav pieejami";
   modelStatuses.snow.textContent = "Nav datu";
   showStatus(`Prognozes dati nav pieejami: ${error.message}`);
+});
+
+KiriFrostSnapshots.create({
+  begin() { ++mapDataSequence; ++snowSequence; },
+  async openSnapshot(item, thermal, isCurrent) {
+    const snow = await loadSnowData();
+    if (!isCurrent()) return;
+    const at = item.reference_time_utc;
+    const entry = { date: localDateHour(at).date, captured_at_utc: at,
+      thermalOnly: true, frostSnapshot: true, reconstructed: item.reconstructed };
+    const forecast = { ...snow.forecast, hours: [at], first_hour_utc: at, last_hour_utc: at,
+      points: snow.forecast.points.map(point => [point[0], point[1], [-1]]) };
+    await loadSnowMap({ entry, forecast, config: snow.config, thermal, frost: null, stations: null });
+  },
+  async openLatest(isCurrent) {
+    snowDataPromise = undefined;
+    frostDataPromise = undefined;
+    if (!isCurrent()) return;
+    viewMode = "risk";
+    snapshotSelect.value = "latest";
+    await loadSnowMap();
+  },
 });
 
 setInterval(() => {

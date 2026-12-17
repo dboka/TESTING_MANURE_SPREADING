@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 import update_frost
 import update_thermal
+from thermal_snapshots import archive_product, publication_slot
 
 
 ROOT = update_frost.ROOT
@@ -38,7 +39,7 @@ def remote_json(base, path):
 def verify_code(base):
     paths = ["scripts/publish_thermal_local.py", "scripts/frost_model.py",
              "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/update_thermal.py", "scripts/update_frost.py",
-             "data/thermal/config.json"]
+             "scripts/thermal_snapshots.py", "data/thermal/config.json"]
     if git("diff", "--name-only", base, "--", *paths).strip():
         raise RuntimeError("The workstation frost calculator differs from origin/main")
 
@@ -124,7 +125,18 @@ def main():
             if remote["generated_at_utc"] >= result["generated_at_utc"]:
                 dispatch_publication()
                 return
-            commit = commit_products(base, paths, root / "git-index")
+            publication_paths = dict(paths)
+            try:
+                slot = publication_slot(now)
+            except ValueError:
+                slot = None
+            if slot is not None:
+                history = remote_json(base, "data/thermal/history/index.json")
+                _, archived = archive_product(root / "history", result,
+                    (thermal / "metrics.bin.gz").read_bytes(), slot, index=history)
+                publication_paths.update({f"data/thermal/history/{p.relative_to(root / 'history').as_posix()}": p
+                                          for p in archived})
+            commit = commit_products(base, publication_paths, root / "git-index")
             if not commit:
                 dispatch_publication()
                 return

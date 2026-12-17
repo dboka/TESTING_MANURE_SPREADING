@@ -7,7 +7,7 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=ssm-1" />
+    <link rel="stylesheet" href="src/styles.css?v=frost-slots-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=thermal-1"></script>
@@ -17,8 +17,9 @@
     <script defer src="src/moisture.js?v=ssm-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
     <script defer src="src/precipitation.js?v=operations-1"></script>
-    <script defer src="src/frost.js?v=thermal-history-1"></script>
-    <script defer src="src/main.js?v=thermal-november-2"></script>
+    <script defer src="src/frost.js?v=frost-slots-1"></script>
+    <script defer src="src/frost-snapshots.js?v=1"></script>
+    <script defer src="src/main.js?v=frost-slots-1"></script>
   </head>
   <body>
     <main class="app">
@@ -34,6 +35,25 @@
           <button id="viewButton" type="button">Kāpēc?</button>
         </div>
       </header>
+
+      <button id="frostSnapshotsButton" class="frost-snapshots-button" type="button"
+        aria-expanded="false" aria-controls="frostSnapshotsPanel">Sasaluma snapshoti</button>
+      <section id="frostSnapshotsPanel" class="frost-snapshots-panel" aria-label="Sasaluma modeļa snapshoti" hidden>
+        <div class="frost-snapshots-heading"><strong>Sasaluma modeļa snapshoti</strong>
+          <button id="frostSnapshotsClose" type="button" aria-label="Aizvērt snapshotu logu">×</button></div>
+        <p class="sidebar-note">00:35 · 06:35 · 12:35 · 18:35 pēc Latvijas laika.</p>
+        <label for="frostSnapshotsSelect">Saglabātais termiņš</label>
+        <select id="frostSnapshotsSelect" disabled></select>
+        <label for="frostSnapshotsSlider" class="frost-snapshots-label"><strong id="frostSnapshotsTime">Ielādē snapshotus…</strong></label>
+        <input id="frostSnapshotsSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Sasaluma snapshotu laika slīdnis" />
+        <div class="frost-snapshots-navigation">
+          <button id="frostSnapshotsPrevious" type="button" disabled aria-label="Iepriekšējais snapshots">←</button>
+          <span id="frostSnapshotsCount"></span>
+          <button id="frostSnapshotsNext" type="button" disabled aria-label="Nākamais snapshots">→</button>
+        </div>
+        <p id="frostSnapshotsStatus" class="sidebar-note" role="status"></p>
+        <button id="frostSnapshotsLatest" type="button">Atgriezties uz “Aktuāli”</button>
+      </section>
 
       <section id="riskView" class="sidebar" aria-label="Riska karte">
         <strong>Riska karte</strong>

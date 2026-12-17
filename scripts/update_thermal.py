@@ -219,56 +219,12 @@ def read_checkpoint(output, signature, size, last):
     return None, None
 
 
-def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payload, kriging=None):
-    ids, targets, layout = geo
-    # Bump version in config whenever model equations or checkpoint conventions change.
-    signature = f"{layout}:{config_hash}"
-    latest_allowed = stop.strftime(CSV_TIME)
-    newest = max((s for s, values in hours.items()
-                  if s <= latest_allowed and any(code == "HTDRY" for code, _ in values)), default=None)
-    if newest is None:
-        raise ValueError("No usable LVÄ†ā€˛Ä€Ā¢MC hourly air temperatures")
-    last = datetime.strptime(newest, CSV_TIME).replace(tzinfo=UTC)
-    if (stop - last) / ONE_HOUR >= config["stale_hours"]:
-        raise ValueError(f"LVÄ†ā€˛Ä€Ā¢MC observations stale, latest hour {iso(last)}")
-    natural_start = initial_hour(last, config)
-    checkpoint, memory = read_checkpoint(output, signature, len(ids), last)
-    if checkpoint and checkpoint < last - timedelta(days=config["archive_max_days"]):
-        checkpoint, memory = None, None
-    start = checkpoint + ONE_HOUR if checkpoint else natural_start
-    lag = max(max(config["windows_hours"]), max(config["snow_changes_hours"]))
-    tail_start = last - lag * ONE_HOUR
-    stamp = min(start, tail_start - ONE_HOUR)
-    seal = last - config["revision_hours"] * ONE_HOUR
-    sealed = None
-    state = ThermalState(len(ids), config, memory)
-    weather_grid = WeatherGrid(targets, stations, config, kriging)
-    deep_grid = DeepGrid(targets, deep_payload, config)
-    weather_window = [[] for _ in CODES]
-    melt_window = []
-    previous_snow = np.full(len(ids), np.nan, np.float32)
-    while stamp <= last:
-        label = stamp.strftime(CSV_TIME)
-        observations = hours.get(label, {})
-        weather = weather_grid.hour(observations)
-        fields = tuple(field for field, *_ in weather)
-        air, snow, precipitation, model_grass = fields
-        if stamp >= start:
-            deep, deep_meta = deep_grid.hour(stamp)
-            boundary, transmission, grass_weight = state.advance(fields, deep, weather[3][1])
-            if stamp == seal:
-                sealed = state.checkpoint()
-        if stamp >= tail_start:
-            for series, values in zip(weather_window, fields):
-                series.append(values)
-            if stamp > last - config["windows_hours"][1] * ONE_HOUR:
-                melt_window.append(melt_hour(air, snow, previous_snow, precipitation, config))
-        previous_snow = snow
-        stamp += ONE_HOUR
-
-    warmed_up = checkpoint is not None or (last - natural_start + ONE_HOUR) / ONE_HOUR >= config["warmup_hours"]
+def assessment(state, boundary, weather_window, melt_window, warmed_up, deep, deep_meta,
+               weather_grid, weather, fields, observations, grass_weight, transmission,
+               last, config, layout, ids, input_hour_count):
+    air, snow, precipitation, model_grass = fields
     category, independent, metrics = state.classify(
-        boundary, tuple(np.stack(series) for series in weather_window), np.stack(melt_window), warmed_up)
+        boundary, tuple(np.stack(tuple(series)) for series in weather_window), np.stack(tuple(melt_window)), warmed_up)
     soil, soil_weight, soil_error = deep
     deep_at, deep_count, rmse, age, deep_distance = deep_meta
     grass_weather, nearest_grass, nearest_grass_distance = weather_grid.grass_display(observations)
@@ -290,9 +246,83 @@ def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payl
         "classes": classes, "counts": np.bincount(category, minlength=UNKNOWN + 1)[1:].tolist(),
         "soil_time_utc": deep_at, "soil_stations": deep_count, "soil_loo_rmse_c": rmse,
         "soil_age_hours": age, "soil_margin_c": soil_error if np.isfinite(soil_error) else None,
-        "input_hour_count": len(hours),
+        "input_hour_count": input_hour_count,
         "stations_by_parameter": {code: len({s for k, s in observations if k == code}) for code in CODES},
     }
+    return metadata, metrics
+
+
+def summarize(hours, stop, output, config, config_hash, stations, geo, deep_payload, kriging=None,
+              *, snapshot_stops=(), on_snapshot=None):
+    ids, targets, layout = geo
+    # Bump version in config whenever model equations or checkpoint conventions change.
+    signature = f"{layout}:{config_hash}"
+    latest_allowed = stop.strftime(CSV_TIME)
+    newest = max((s for s, values in hours.items()
+                  if s <= latest_allowed and any(code == "HTDRY" for code, _ in values)), default=None)
+    if newest is None:
+        raise ValueError("No usable LVÄ†ā€˛Ä€Ā¢MC hourly air temperatures")
+    last = datetime.strptime(newest, CSV_TIME).replace(tzinfo=UTC)
+    if (stop - last) / ONE_HOUR >= config["stale_hours"]:
+        raise ValueError(f"LVÄ†ā€˛Ä€Ā¢MC observations stale, latest hour {iso(last)}")
+    natural_start = initial_hour(last, config)
+    checkpoint, memory = read_checkpoint(output, signature, len(ids), last)
+    if checkpoint and checkpoint < last - timedelta(days=config["archive_max_days"]):
+        checkpoint, memory = None, None
+    start = checkpoint + ONE_HOUR if checkpoint else natural_start
+    lag = max(max(config["windows_hours"]), max(config["snow_changes_hours"]))
+    requested = defaultdict(list)
+    for reference in snapshot_stops:
+        newest_at = max((label for label, values in hours.items()
+            if label <= reference.strftime(CSV_TIME) and any(code == "HTDRY" for code, _ in values)), default=None)
+        if newest_at is None:
+            raise ValueError(f"No observations for snapshot {iso(reference)}")
+        at = datetime.strptime(newest_at, CSV_TIME).replace(tzinfo=UTC)
+        if not 0 <= (reference-at)/ONE_HOUR < config["stale_hours"]:
+            raise ValueError(f"Stale observations for snapshot {iso(reference)}")
+        requested[at].append(reference)
+    tail_start = min([last, *requested]) - lag * ONE_HOUR
+    stamp = min(start, tail_start - ONE_HOUR)
+    seal = last - config["revision_hours"] * ONE_HOUR
+    sealed = None
+    state = ThermalState(len(ids), config, memory)
+    weather_grid = WeatherGrid(targets, stations, config, kriging)
+    deep_grid = DeepGrid(targets, deep_payload, config)
+    from collections import deque
+    weather_window = [deque(maxlen=lag + 1) for _ in CODES]
+    melt_window = deque(maxlen=config["windows_hours"][1])
+    previous_snow = np.full(len(ids), np.nan, np.float32)
+    while stamp <= last:
+        label = stamp.strftime(CSV_TIME)
+        observations = hours.get(label, {})
+        weather = weather_grid.hour(observations)
+        fields = tuple(field for field, *_ in weather)
+        air, snow, precipitation, model_grass = fields
+        if stamp >= start:
+            deep, deep_meta = deep_grid.hour(stamp)
+            boundary, transmission, grass_weight = state.advance(fields, deep, weather[3][1])
+            if stamp == seal:
+                sealed = state.checkpoint()
+        if stamp >= tail_start:
+            for series, values in zip(weather_window, fields):
+                series.append(values)
+            if stamp > tail_start:
+                melt_window.append(melt_hour(air, snow, previous_snow, precipitation, config))
+        if stamp in requested:
+            warmed = checkpoint is not None or (stamp-natural_start+ONE_HOUR)/ONE_HOUR >= config["warmup_hours"]
+            snapshot_meta, snapshot_metrics = assessment(state, boundary, weather_window, melt_window,
+                warmed, deep, deep_meta, weather_grid, weather, fields, observations,
+                grass_weight, transmission, stamp, config, layout, ids,
+                sum(label <= stamp.strftime(CSV_TIME) for label in hours))
+            for reference in requested[stamp]:
+                on_snapshot(snapshot_meta.copy(), snapshot_metrics, reference)
+        previous_snow = snow
+        stamp += ONE_HOUR
+
+    warmed_up = checkpoint is not None or (last - natural_start + ONE_HOUR) / ONE_HOUR >= config["warmup_hours"]
+    metadata, metrics = assessment(state, boundary, weather_window, melt_window, warmed_up,
+        deep, deep_meta, weather_grid, weather, fields, observations, grass_weight,
+        transmission, last, config, layout, ids, len(hours))
     return metadata, metrics, (seal, sealed, signature)
 
 

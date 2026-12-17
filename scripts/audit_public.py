@@ -32,9 +32,11 @@ EXACT = {
     "scripts/test_operational.py",
     "scripts/test_risk_parity.js",
     "scripts/test_thermal_history.js",
+    "scripts/test_frost_snapshots.js",
     "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",
     "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/publish_thermal_local.py",
-    "scripts/build_thermal_history.py", "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
+    "scripts/build_thermal_history.py", "scripts/build_frost_snapshots.py", "scripts/thermal_snapshots.py",
+    "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
     "data/thermal/checkpoint.npz", "data/thermal/metrics.bin.gz",
 }
 PREFIXES = ("src/", "vendor/", "data/ssm/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
@@ -147,6 +149,14 @@ def main() -> None:
             raise RuntimeError(f"Thermal history uses future observations: {key}")
         if entry.get("daily_model") and (entry["date"] != key or not meta.get("daily_model") or meta.get("reference_hour_local") != "12:00"):
             raise RuntimeError(f"Daily thermal reference differs: {key}")
+        if entry.get("thermal_snapshot"):
+            from zoneinfo import ZoneInfo
+            slot = datetime.fromisoformat(entry["reference_time_utc"]).astimezone(ZoneInfo("Europe/Riga"))
+            if (not key.startswith("slot:") or slot.hour not in (0, 6, 12, 18) or slot.minute != 35
+                or not meta.get("thermal_snapshot") or meta["slot_local"] != entry["slot_local"]
+                or meta["metrics_sha256"] != entry["metrics_sha256"]
+                or meta["reconstructed"] != entry["reconstructed"]):
+                raise RuntimeError(f"Thermal snapshot slot differs: {key}")
     operational = json.loads((ROOT / "data/operational/index.json").read_text(encoding="utf-8"))
     for entry in operational["snapshots"]:
         relative = f"data/operational/{entry['manifest_path']}"

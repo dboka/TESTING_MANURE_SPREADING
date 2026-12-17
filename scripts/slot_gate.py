@@ -1,8 +1,8 @@
-"""Avoid duplicate scheduled publications and skip off-season UTC backup ticks."""
+"""Publish the latest Riga slot and recover delayed scheduled invocations."""
 
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from operational import OPERATIONAL, parse, slot_for
 
@@ -14,8 +14,6 @@ def should_run(now: datetime, event: str, status: dict) -> tuple[bool, str]:
     if event != "schedule":
         return True, "manual run"
     slot = slot_for(now)
-    if now - slot.astimezone(timezone.utc) > timedelta(hours=2):
-        return False, "outside the active Riga slot window"
     if status.get("slot_local") != slot.isoformat(timespec="minutes"):
         return True, "slot not published"
     try:

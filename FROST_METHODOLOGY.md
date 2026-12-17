@@ -190,3 +190,5 @@ Kategorijas sistemātiski jāvalidē pret neatkarīgiem lauka sasaluma dziļuma 
 - Hock, R. (2003). *Temperature index melt modelling in mountain areas*. Grādstundu pieejas pamatojums un robežas. [Journal of Hydrology](https://doi.org/10.1016/S0022-1694(03)00257-9)
 
 Visas maināmās skaitliskās modeļa vērtības ir [konfigurācijā](data/thermal/config.json). Stundas klasifikācijas kods ir `scripts/frost_model.py`, telpiskā metode ir `scripts/frost_spatial.py` un atjaunošanas kods ir `scripts/update_thermal.py`.
+
+Pēc sekmīgas atvasināto datu nosūtīšanas dators pats pieprasa GitHub publicēšanas darbplūsmas palaišanu. 25. minūtē sagatavotais produkts šo pieprasījumu izdara no 35. minūtes. Pārejošas pieprasījuma kļūdas atkārto līdz trim reizēm. GitHub grafika izsaukumi papildus pārbauda aktuālo Rīgas ciklu arī aizkavētas palaišanas gadījumā.

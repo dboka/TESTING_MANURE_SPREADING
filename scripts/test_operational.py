@@ -17,7 +17,7 @@ RIGA = ZoneInfo("Europe/Riga")
 
 
 class OperationalTest(unittest.TestCase):
-    def test_backup_slot_gate_runs_only_for_missing_or_failed_slots(self):
+    def test_backup_slot_gate_recovers_delayed_missing_or_failed_slots(self):
         now = datetime(2026, 12, 16, 12, 50, tzinfo=RIGA).astimezone(timezone.utc)
         self.assertTrue(should_run(now, "schedule", {})[0])
         status = {"slot_local": "2026-12-16T12:35+02:00",
@@ -28,8 +28,21 @@ class OperationalTest(unittest.TestCase):
         status["datasets"]["ifs"]["ok"] = False
         self.assertTrue(should_run(now, "schedule", status)[0])
         off_season = datetime(2026, 7, 16, 11, 50, tzinfo=RIGA).astimezone(timezone.utc)
-        self.assertFalse(should_run(off_season, "schedule", {})[0])
+        self.assertTrue(should_run(off_season, "schedule", {})[0])
         self.assertTrue(should_run(off_season, "workflow_dispatch", {})[0])
+
+    def test_workstation_requests_publication_with_retry(self):
+        from types import SimpleNamespace
+        import publish_thermal_local as publisher
+        with patch.object(publisher, "git", return_value=b"password=test-token\n"), \
+             patch.object(publisher, "datetime") as clock, \
+             patch.object(publisher.requests, "post") as post, \
+             patch.object(publisher.time, "sleep"):
+            clock.now.return_value = datetime(2026, 12, 17, 8, 40, tzinfo=RIGA)
+            post.side_effect = [SimpleNamespace(status_code=503), SimpleNamespace(status_code=204)]
+            publisher.dispatch_publication()
+            self.assertEqual(post.call_count, 2)
+            self.assertEqual(post.call_args.kwargs["json"], {"ref": "main"})
 
     def test_four_riga_slots_across_daylight_saving_changes(self):
         spring = datetime(2026, 3, 29, 0, 35, tzinfo=RIGA)

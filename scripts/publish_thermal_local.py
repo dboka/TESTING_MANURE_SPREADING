@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import time
+import requests
 import os
 import subprocess
 from datetime import datetime, timezone
@@ -53,6 +55,34 @@ def commit_products(base, paths, index):
     return git("commit-tree", tree, "-p", base, "-m", "Refresh derived KIRI frost assessment", env=env).decode().strip()
 
 
+def dispatch_publication():
+    # Align a prepared local product with its Riga publication slot.
+    now = datetime.now(update_frost.RIGA)
+    if now.hour in (0, 6, 12, 18) and 25 <= now.minute < 35:
+        due = now.replace(minute=35, second=0, microsecond=0)
+        while datetime.now(update_frost.RIGA) < due:
+            time.sleep(min(30, (due - datetime.now(update_frost.RIGA)).total_seconds()))
+    result = git("credential", "fill", input=b"protocol=https\nhost=github.com\n\n")
+    account = dict(line.split("=", 1) for line in result.decode().splitlines() if "=" in line)
+    token = account.get("password")
+    if not token:
+        raise RuntimeError("GitHub publication credential unavailable")
+    endpoint = "https://api.github.com/repos/dboka/TESTING_MANURE_SPREADING/actions/workflows/operations.yml/dispatches"
+    for attempt in range(3):
+        try:
+            response = requests.post(endpoint, json={"ref": "main"},
+                                     headers={"Authorization": "Bearer " + token,
+                                              "Accept": "application/vnd.github+json"}, timeout=30)
+            if response.status_code == 204:
+                print("GitHub publication requested successfully", flush=True)
+                return
+        except requests.RequestException:
+            pass
+        if attempt < 2:
+            time.sleep(20)
+    raise RuntimeError("GitHub publication request failed after three attempts")
+
+
 def main():
     if git("remote", "get-url", "origin").decode().strip() != REMOTE:
         raise RuntimeError("Unexpected Git publication destination")
@@ -92,18 +122,22 @@ def main():
                 raise RuntimeError("GitHub uses a different KIRI grid")
             remote = remote_json(base, "data/thermal/latest.json")
             if remote["generated_at_utc"] >= result["generated_at_utc"]:
+                dispatch_publication()
                 return
             commit = commit_products(base, paths, root / "git-index")
             if not commit:
+                dispatch_publication()
                 return
             try:
                 print(git("push", "origin", f"{commit}:refs/heads/main").decode().strip(), flush=True)
-                return
             except subprocess.CalledProcessError:
                 new_base = current_base()
                 if new_base == base or attempt == 2:
                     raise RuntimeError("GitHub did not accept the derived-product commit") from None
                 base = new_base
+                continue
+            dispatch_publication()
+            return
 
 
 if __name__ == "__main__":

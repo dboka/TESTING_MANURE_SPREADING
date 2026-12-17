@@ -101,3 +101,11 @@ Thermal reconstructions for the existing map selector entries are built with
 `scripts/build_thermal_history.py`. They retain categories and cell metrics under
 `data/thermal/history/`, with an explicit reconstruction label in the map.
 Future operational manifests store full thermal metrics as a content-addressed object.
+
+The workstation now requests the publication workflow directly after a successful
+push of its derived assessment. A product prepared at :25 waits until :35 before
+requesting publication. The request uses the workstation's existing Git credential
+and retries transient failures. The scheduled GitHub triggers remain additional
+checks. The slot gate permits delayed triggers to recover an unpublished Riga slot.
+Parity validation evaluates the new thermal model for snapshots containing it and
+retains legacy evaluation for older snapshots, comparing every KIRI grid cell.

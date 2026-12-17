@@ -7,6 +7,8 @@ import gzip
 import hashlib
 import re
 import subprocess
+import base64
+from datetime import datetime
 from pathlib import Path
 
 
@@ -29,6 +31,7 @@ EXACT = {
     "scripts/operational.py", "scripts/slot_gate.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
     "scripts/test_operational.py",
     "scripts/test_risk_parity.js",
+    "scripts/test_thermal_history.js",
     "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",
     "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/publish_thermal_local.py",
     "scripts/build_thermal_history.py", "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
@@ -123,6 +126,27 @@ def main() -> None:
             raise RuntimeError(f"SSM calendar differs: {code}")
     if len(set(ssm_ids)) != ssm["cell_count"] or len(ssm_ids) != ssm["cell_count"]:
         raise RuntimeError("Incomplete or duplicate SSM cells")
+    thermal_history = json.loads((ROOT / "data/thermal/history/index.json").read_bytes())
+    for key, entry in thermal_history["entries"].items():
+        if ".." in Path(entry["path"]).parts or Path(entry["path"]).is_absolute():
+            raise RuntimeError("Invalid thermal history path")
+        root = f"data/thermal/history/{entry['path']}"
+        for name in ("latest.json", "metrics.bin.gz"):
+            if f"{root}/{name}" not in tracked:
+                raise RuntimeError(f"Missing thermal history asset: {root}/{name}")
+        meta = json.loads((ROOT / root / "latest.json").read_bytes())
+        classes = base64.b64decode(meta["classes"], validate=True)
+        if meta["layout"] != hsaf["point_layout_hash"] or meta["cell_count"] != hsaf["cell_count"] or len(classes) != meta["cell_count"] * 2:
+            raise RuntimeError(f"Thermal history grid differs: {key}")
+        if any(c < 1 or c > 6 for c in classes) or [classes[:meta["cell_count"]].count(c) for c in range(1, 7)] != meta["counts"]:
+            raise RuntimeError(f"Invalid thermal classes: {key}")
+        raw = (ROOT / root / "metrics.bin.gz").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != meta["metrics_sha256"] or len(gzip.decompress(raw)) != len(meta["metrics"]) * meta["cell_count"] * 4:
+            raise RuntimeError(f"Thermal history metrics differ: {key}")
+        if meta["reference_time_utc"] != entry["reference_time_utc"] or datetime.fromisoformat(meta["data_time_utc"]) > datetime.fromisoformat(meta["reference_time_utc"]):
+            raise RuntimeError(f"Thermal history uses future observations: {key}")
+        if entry.get("daily_model") and (entry["date"] != key or not meta.get("daily_model") or meta.get("reference_hour_local") != "12:00"):
+            raise RuntimeError(f"Daily thermal reference differs: {key}")
     operational = json.loads((ROOT / "data/operational/index.json").read_text(encoding="utf-8"))
     for entry in operational["snapshots"]:
         relative = f"data/operational/{entry['manifest_path']}"

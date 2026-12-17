@@ -2,6 +2,10 @@
 
 GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā. Četras operatīvās pārbaudes dienā un to arhīvs ir aprakstīti [darbības dokumentācijā](docs/OPERATIONS.md).
 
+## Sasaluma modeļa novembra arhīvs
+
+Datuma izvēlnē ir **katra 2026. gada novembra diena**, arī 1.–2. decembris, ar atzīmi **“sasaluma modelis · 12.00”**. Izvēle automātiski atver sasaluma karti; klikšķis uz 1 km šūnas rāda izvēlētās dienas modeļa aprēķinus. Atskaites laiks ir 12.00 Rīgā. Tas ir pašreizējā modeļa vēsturisks pārrēķins no tā laika stundu novērojumiem, iesildīts no 1. augusta. Novembra ievaddati nepārsniedz izvēlēto atskaites laiku; tā nav tolaik izdotā prognoze. [Metodoloģija](FROST_METHODOLOGY.md).
+
 ## Copernicus SSM klimatoloģija
 
 **Kāpēc? → Mitrums** noklusējumā rāda vienu Copernicus SSM v1 novērojumu pārklājumu — jaunāko dienu ar derīgiem mērījumiem Latvijā. Izvēlnē var pārslēgt dienas produktus **no 2026. gada 3. decembra**; nav dažādu dienu salikuma, un šūna bez izvēlētās dienas mērījuma paliek tukša. Klikšķis uz grida salīdzina tieši izvēlēto novērojumu ar **2016–2025** P10–P90/P25–P75 joslām un sezonālo mediānu, izceļot izvēlēto datumu grafikā. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.

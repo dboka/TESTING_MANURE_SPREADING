@@ -23,6 +23,19 @@ UTC = timezone.utc
 
 
 class ThermalTest(unittest.TestCase):
+    def test_daily_archive_targets_have_fixed_riga_noon(self):
+        from build_thermal_history import targets
+        from datetime import date
+        entries = targets(date(2026, 11, 1), date(2026, 12, 2))
+        self.assertEqual(len(entries), 32)
+        self.assertEqual(entries[0]["key"], "2026-11-01")
+        self.assertEqual(entries[-1]["key"], "2026-12-02")
+        self.assertTrue(all(entry["daily_model"] for entry in entries))
+        self.assertTrue(all(datetime.fromisoformat(entry["at"]).hour == 12 for entry in entries))
+        self.assertTrue(all(datetime.fromisoformat(entry["at"]).astimezone(UTC).hour == 10 for entry in entries))
+        with self.assertRaises(ValueError):
+            targets(date(2026, 12, 2), date(2026, 11, 1))
+
     def setUp(self):
         self.model = ThermalState(1, C)
 

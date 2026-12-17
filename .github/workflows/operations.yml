@@ -84,6 +84,7 @@ jobs:
           python scripts/test_update_precipitation.py
           python scripts/test_ssm.py
           node scripts/test_risk_parity.js
+          node scripts/test_thermal_history.js
       - name: Stage and audit public data
         run: |
           git add -A -- data/snow data/precipitation data/ifs data/hsaf data/ssm data/risk_history data/forecast_history data/operational data/nightly

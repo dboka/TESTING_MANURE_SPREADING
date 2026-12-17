@@ -1,5 +1,28 @@
 # KIRI-LV augsnes termiskā stāvokļa metodoloģija
 
+## Novembra dienu arhīvs
+
+Kartes datuma izvēlnē pieejams katras dienas **2026-11-01–2026-12-02** modeļa rezultāts **plkst. 12.00 Europe/Riga (10.00 UTC)**. Tā ir vienas stundas stāvokļa aplēse, nevis diennakts vidējais. Izvēloties šo ierakstu, karte uzreiz atver **Kāpēc? → Sasalums**; klikšķis uz šūnas rāda attiecīgās dienas kategoriju, sasaluma un atkušanas indeksus, stundu novērojumus, sniega izolāciju un pieejamo 15 cm korekciju.
+
+Arhīvs ir **pašreizējā 3. versijas modeļa retrospektīvs pārrēķins**, nevis 2026. gada novembrī publicēta prognoze. Tās pašas formulas un sliekšņi izmantoti nemainīti, iesildot stāvokli no 1. augusta. Aprēķinā katrai dienai izmanto tikai stundas līdz 10.00 UTC un tikai iepriekš pabeigtu dienu 15 cm temperatūru. Avota ieraksti pēc novērojuma var būt pārbaudīti vai laboti; tas nav sākotnēji pieejamo datu versiju atskaņojums. Novembra sniega un mitruma prognožu versijas šajos ierakstos netiek aizstātas ar šodienas vērtībām.
+
+Publicēti tikai atvasinātie KIRI režģa rezultāti: `data/thermal/history/YYYY-MM-DD/latest.json` un `metrics.bin.gz`, kā arī papildināts indekss. Jaunie ieraksti saglabā konfigurācijas un telpiskās interpolācijas palīgdatu SHA-256. Esošie decembra un operatīvie ieraksti saglabāti.
+
+Atkārtošanai datorā ar CLIDATA piekļuvi: `python scripts/build_thermal_history.py --start 2026-11-01 --end 2026-12-02 --env-file <lokālās-piekļuves-fails>`. Skripts pievieno šo diapazonu esošajam indeksam. GitHub saņem kategorijas un atvasinātos šūnu rādītājus; staciju stundu izejas ieraksti un piekļuves dati netiek publicēti.
+
+Pārrēķina rezultāti galvenajai novembra aukstuma epizodei zemāk izteikti procentos no **64 579 KIRI šūnām**, nevis izmērītas sasalušas platības. Tie parāda modeļa reakciju; neatkarīga atbilstība faktiskajam sasalumam ar šo tabulu nav pierādīta.
+
+| Diena, plkst. 12.00 Rīgā | Augsne sasalst | Sasalusi augsne |
+| --- | ---: | ---: |
+| 25. novembris | 47,1 % | 0,0 % |
+| 26. novembris | 69,6 % | 0,4 % |
+| 27. novembris | 16,5 % | 83,0 % |
+| 28. novembris | 0,9 % | 99,1 % |
+| 29. novembris | 0,0 % | 100,0 % |
+| 30. novembris | 0,0 % | 100,0 % |
+
+Visiem 32 jaunajiem datumiem pārbaudīta režģa un kategoriju atbilstība, metriku izmērs un SHA-256, arhīva atskaites laiks un prognožu ievaddatu izolēšana. 25. un 27. novembra sešām telpiski izkliedētām šūnām pilna iesildīšanas pārrēķina kategorijas un visi eksportētie rādītāji sakrita ar secīgi sagatavoto arhīvu; rezultāti nemainījās, atmetot visas stundas pēc izvēlētā atskaites laika.
+
 ## Mērķis un interpretācija
 
 KIRI klasificē katru no Latvijas 64 579 esošajām 1 × 1 km šūnām pēc meteoroloģijas un augsnes temperatūras. Rezultāts ir empīriska aplēse, kuras telpisko precizitāti nosaka staciju pārklājums. Indeksi raksturo sasalšanas, atkušanas un sniega kušanas pazīmes. Faktiskā augsnes stāvokļa novērtējumam konkrētā laukā vajadzīga pārbaude uz vietas. Modelis neaprēķina sasaluma dziļumu, augsnes ledus saturu, sniega ūdens ekvivalentu, infiltrāciju vai noteci.

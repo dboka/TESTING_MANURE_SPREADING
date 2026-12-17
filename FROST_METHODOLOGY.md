@@ -650,9 +650,9 @@ Tabula fiksē pārbaudīto datņu SHA-256 vērtības šīs redakcijas sagatavoš
 
 | Datne | Atbildība | SHA-256 |
 | --- | --- | --- |
-| [scripts/frost_observations.py](scripts/frost_observations.py) | Stundas atlase, koordinātu transformācija, kvalitātes filtri | `3954811aab8785dfe9156a6587f8ed224bab204d0236de5e1c05100e28929fc4` |
-| [scripts/frost_spatial.py](scripts/frost_spatial.py) | Universālais krīgings, bāze, kovariācija un ierobežošana | `9414f8592f83506fd13e21f3822a0a3f7e8ce7d6161823adecc4f9f3f757d379` |
-| [scripts/update_thermal.py](scripts/update_thermal.py) | IDW, pārklājums, 15 cm korekcija, laika apstrāde un publicējamie indeksi | `47fe03c654476d14f1feb7398493be8a786ae529163f834d6bb3afdecb8abd35` |
-| [scripts/frost_model.py](scripts/frost_model.py) | Stundas atmiņa un klasifikācijas lēmumi | `05e628f9f8202a7a48a779a75c49bf067dbee21bf629d8fbeb58bd102d76d954` |
+| [scripts/frost_observations.py](https://github.com/dboka/TESTING_MANURE_SPREADING/blob/f82c66849c4211d1941f2e23afc7354b44219c0f/scripts/frost_observations.py) | Stundas atlase, koordinātu transformācija, kvalitātes filtri | `3954811aab8785dfe9156a6587f8ed224bab204d0236de5e1c05100e28929fc4` |
+| [scripts/frost_spatial.py](https://github.com/dboka/TESTING_MANURE_SPREADING/blob/f82c66849c4211d1941f2e23afc7354b44219c0f/scripts/frost_spatial.py) | Universālais krīgings, bāze, kovariācija un ierobežošana | `9414f8592f83506fd13e21f3822a0a3f7e8ce7d6161823adecc4f9f3f757d379` |
+| [scripts/update_thermal.py](https://github.com/dboka/TESTING_MANURE_SPREADING/blob/f82c66849c4211d1941f2e23afc7354b44219c0f/scripts/update_thermal.py) | IDW, pārklājums, 15 cm korekcija, laika apstrāde un publicējamie indeksi | `47fe03c654476d14f1feb7398493be8a786ae529163f834d6bb3afdecb8abd35` |
+| [scripts/frost_model.py](https://github.com/dboka/TESTING_MANURE_SPREADING/blob/f82c66849c4211d1941f2e23afc7354b44219c0f/scripts/frost_model.py) | Stundas atmiņa un klasifikācijas lēmumi | `05e628f9f8202a7a48a779a75c49bf067dbee21bf629d8fbeb58bd102d76d954` |
 | [data/thermal/config.json](data/thermal/config.json) | Visu maināmo koeficientu vērtības | `5a60bf02a6d7dad0deacb608dac0b4354a33993a4aa08c889c37059e3c3c7118` |
-| [scripts/build_thermal_history.py](scripts/build_thermal_history.py) | Vēsturisko datumu un ciklu pārrēķins | `0c7fa64cd7da4be2cc96724a941c753e528ab529b2486b9864d5704034d5b9ca` |
+| [scripts/build_thermal_history.py](https://github.com/dboka/TESTING_MANURE_SPREADING/blob/f82c66849c4211d1941f2e23afc7354b44219c0f/scripts/build_thermal_history.py) | Vēsturisko datumu un ciklu pārrēķins | `0c7fa64cd7da4be2cc96724a941c753e528ab529b2486b9864d5704034d5b9ca` |

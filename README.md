@@ -2,6 +2,12 @@
 
 GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā. Četras operatīvās pārbaudes dienā un to arhīvs ir aprakstīti [darbības dokumentācijā](docs/OPERATIONS.md).
 
+## Copernicus SSM klimatoloģija
+
+**Kāpēc? → Mitrums** noklusējumā rāda Copernicus SSM v1. Klikšķis uz grida atver šā gada faktiskos Sentinel-1 SSM novērojumus uz **2016–2025** P10–P90 un P25–P75 joslām ar sezonālo mediānu. Karte rāda katras šūnas pēdējo novērojumu un tā dienu. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.
+
+Ārējais arhīvs glabā tikai Latvijas režģī paraugotas sākotnējās vērtības un avotu kontrolsummas. Vietne ielādē saspiestas klimatoloģijas un mēnešu rindas tikai izvēlētajai pašvaldībai. `scripts/ssm_archive.py` nodrošina atsākamu pilno iegūšanu, `scripts/update_ssm.py` papildina nesenos novērojumus esošajā operatīvajā darbplūsmā ar `CDSE_USER` un `CDSE_PASSWORD` Actions noslēpumiem. Pilns apraksts un binārie formāti: [SSM metodoloģija](SSM_METHODOLOGY.md).
+
 ## ECMWF IFS augsnes mitruma prognoze
 
 Avots: [ECMWF Open Data IFS](https://www.ecmwf.int/en/forecasts/datasets/open-data), parametrs `vsw`, `levtype=sol`, `levelist=1` (0–7 cm), izšķirtspēja `0p1` (0,1°). `scripts/update_ifs.py` ar `ecmwf-opendata` lejupielādē jaunāko pilno 00, 06, 12 vai 18 UTC ciklu GRIB2 formātā — 0–72 h ik pēc 3 h. Dekodēšana ar ecCodes atlasa tikai Latvijai vajadzīgos sākotnējos 0,1° punktus. Vērtības ir **volumetriskais augsnes mitrums procentos** (`m³/m³ × 100`), atšķirībā no H28 relatīvā piesātinājuma. `-1` apzīmē NoData, nevis 0 %.

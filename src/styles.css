@@ -135,6 +135,17 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px
 .thermal-cell p { margin: 5px 0; }
 .thermal-cell details { margin-top: 8px; }
 .thermal-cell summary { cursor: pointer; font-weight: 650; }
+#moistureProduct { width: 100%; margin-top: 5px; padding: 7px; }
+.ssm-active .info { width: min(840px, calc(100vw - 365px)); max-height: 72vh; }
+.ssm-active .cell-result { padding-top: 0; margin-top: 5px; border: 0; }
+.ssm-active #moistureCell { padding-top: 0; margin-top: 5px; border: 0; }
+.ssm-active #moistureChartMeta { font-size: .79rem; line-height: 1.5; }
+.ssm-active .moisture-chart-scroll { overflow-x: auto; }
+.ssm-active #moistureChart { min-width: 650px; }
+.ssm-active #resultReasons, .ssm-active #resultMeta, .ssm-active #resultStatus, .ssm-active #whyCellButton { display: none; }
+@media (max-width: 759px) {
+  .ssm-active .info { left: 10px; width: calc(100vw - 20px); max-height: 52vh; }
+}
 .thermal-cell dl { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 5px 10px; }
 .thermal-cell dd { margin: 0; text-align: right; }
 @media (min-width: 760px) { .thermal-active .info { left: 330px; } }

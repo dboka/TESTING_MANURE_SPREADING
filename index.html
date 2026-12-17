@@ -7,13 +7,14 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=thermal-1" />
+    <link rel="stylesheet" href="src/styles.css?v=ssm-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=thermal-1"></script>
     <script defer src="src/snow-map.js?v=thermal-2"></script>
     <script defer src="src/snow-map-webgl.js?v=thermal-1"></script>
-    <script defer src="src/moisture.js?v=operations-1"></script>
+    <script defer src="src/ssm.js?v=ssm-1"></script>
+    <script defer src="src/moisture.js?v=ssm-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
     <script defer src="src/precipitation.js?v=operations-1"></script>
     <script defer src="src/frost.js?v=thermal-history-1"></script>
@@ -64,6 +65,18 @@
         </div>
         <p id="modelNotice" class="sidebar-note" hidden></p>
         <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
+          <strong>Virskārtas mitrums</strong>
+          <label for="moistureProduct">Satelīta produkts</label>
+          <select id="moistureProduct"><option value="ssm">Copernicus SSM · klimatoloģija 2016–2025</option><option value="hsaf">H SAF H28 · pārlidojumi</option></select>
+          <label class="moisture-toggle"><input id="moistureToggle" type="checkbox" checked /> Rādīt satelīta mitrumu kartē</label>
+          <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
+          <div id="moistureMeta" class="snow-time-extent"></div>
+          <label for="moisturePassSelect">Pārlidojums</label>
+          <select id="moisturePassSelect" aria-label="Satelīta novērojums"></select>
+          <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
+          <p id="moistureNote" class="sidebar-note"></p>
+          <p class="sidebar-note"><a href="SSM_METHODOLOGY.md" target="_blank" rel="noopener">SSM datu un klimatoloģijas metodoloģija</a></p>
+          <p class="sidebar-note"><a href="forecast-history.html">Sniega un nokrišņu prognožu vēsture</a></p>
           <div class="ifs-controls">
             <strong>ECMWF IFS · augsnes mitruma prognoze</strong>
             <label class="moisture-toggle"><input id="ifsToggle" type="checkbox" /> Rādīt IFS prognozi kartē</label>
@@ -74,15 +87,6 @@
             <p id="ifsWarning" class="sidebar-note" role="status" hidden></p>
             <p class="sidebar-note">0–7 cm volumetriskais mitrums, m³/m³ × 100. IFS sākotnējā izšķirtspēja ir 0,1°; attēlošana 1 km šūnās nav fiziska izšķirtspējas paaugstināšana. Slānis nav iesaistīts riska aprēķinā.</p>
           </div>
-          <strong>H SAF H28 · virskārtas mitrums</strong>
-          <label class="moisture-toggle"><input id="moistureToggle" type="checkbox" checked /> Rādīt H SAF H28 kartē</label>
-          <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
-          <div id="moistureMeta" class="snow-time-extent"></div>
-          <label for="moisturePassSelect">Pārlidojums</label>
-          <select id="moisturePassSelect" aria-label="H28 pārlidojums"></select>
-          <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
-          <p id="moistureNote" class="sidebar-note"></p>
-          <p class="sidebar-note"><a href="forecast-history.html">Sniega un nokrišņu prognožu vēsture</a></p>
           <div class="precipitation-controls">
             <label><input id="precipitationToggle" type="checkbox" /> Rādīt LVĢMC nokrišņu prognozi</label>
             <label for="precipitationPeriod">Prognozes periods</label>
@@ -160,7 +164,7 @@
           <div id="moistureCell" class="frost-history" hidden>
             <strong id="moistureCellTitle"></strong>
             <div id="moistureCellDetails" class="snow-time-extent"></div>
-            <svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg>
+            <div class="moisture-chart-scroll"><svg id="moistureChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas augsnes mitruma laika rinda"></svg></div>
             <div id="moistureChartMeta" class="snow-time-extent"></div>
           </div>
           <div id="ifsCell" class="frost-history" hidden>

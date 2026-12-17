@@ -12,6 +12,9 @@
     80: "pastāvīgs ūdens", 200: "atklāta jūra" };
 
   function create(map, createLayer, modelStatus) {
+    const product = $("#moistureProduct");
+    const ssm = window.KiriSSM.create(map, createLayer, modelStatus);
+    let panelActive = false;
     const controls = $("#moistureControls");
     const toggle = $("#moistureToggle");
     const label = $("#moistureTimeLabel");
@@ -87,6 +90,7 @@
         flag: data[offset + 2], land: data[offset + 3], passIndex };
     }
     function renderHSAF() {
+      passes.disabled = false;
       const bins = new Uint8Array(hsaf.cell_count);
       for (let i = 0; i < bins.length; i++) {
         const obs = record(passBytes, i);
@@ -105,7 +109,7 @@
         meta.textContent += ` · ⚠ H28 dati var būt novecojuši${hsafStatus?.attempted_at_utc ? `; pēdējais mēģinājums ${stamp(hsafStatus.attempted_at_utc)}` : ""}`;
       }
       setLegend(["0–24 %", "25–49 %", "50–74 %", "75–100 %", "Kvalitātes karodziņš"]);
-      note.textContent = "H SAF H28 relatīvais augsnes piesātinājums, faktiski satelīta novērojumi. 2015–2024 klimatoloģijas joslas H28 produktam nav pieejamas: KIRI arhīva klimatoloģija ir citam produktam (Copernicus SWI010).";
+      note.textContent = "H SAF H28 relatīvais augsnes piesātinājums, faktiski ASCAT novērojumi. Sentinel-1 SSM klimatoloģija ir pieejama atsevišķajā Copernicus SSM izvēlē; H28 tai netiek pielīdzināts.";
       modelStatus.textContent = "H28 novērojumi";
       renderCell();
     }
@@ -145,6 +149,7 @@
     }
     function plot(values, maxValue, axisLabel) {
       chart.replaceChildren();
+      chart.setAttribute("viewBox", "0 0 300 130");
       const valid = values.filter((item) => Number.isFinite(item.value));
       if (!valid.length) { chartMeta.textContent = "Novērojumi šai šūnai nav pieejami."; return; }
       const ns = "http://www.w3.org/2000/svg";
@@ -234,6 +239,10 @@
       }
     }
     function activate(visible) {
+      panelActive = visible;
+      const useSSM = product.value === "ssm";
+      if (!visible || !useSSM) ssm.activate(false);
+      visible = visible && !useSSM;
       active = visible;
       document.documentElement.classList.toggle("moisture-active", visible);
       controls.hidden = !visible;
@@ -241,20 +250,27 @@
         ++request;
         cellPanel.hidden = true;
         if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+        if (panelActive && useSSM) ssm.activate(true);
         return;
       }
       if (toggle.checked && layer && !map.hasLayer(layer)) layer.addTo(map);
       if (!toggle.checked && layer && map.hasLayer(layer)) map.removeLayer(layer);
-      if (!toggle.checked) { renderCell(); return; }
+      if (!toggle.checked) {
+        if (hsaf && geometry && passBytes) renderHSAF();
+        else { label.textContent = "H28 slānis izslēgts"; renderCell(); }
+        return;
+      }
       if (hsaf && geometry && passBytes) { renderHSAF(); return; }
       loadProduct();
     }
     function selectCell(id, code) {
+      ssm.selectCell(id, code);
       selectedId = id === null || id === undefined ? null : String(id);
       municipalityCode = code;
-      renderCell();
+      if (product.value === "hsaf") renderCell();
     }
     toggle.addEventListener("change", () => {
+      if (product.value === "ssm") return;
       if (toggle.checked) {
         const ifs = $("#ifsToggle");
         if (ifs.checked) {
@@ -272,6 +288,7 @@
       renderCell();
     });
     passes.addEventListener("change", async () => {
+      if (product.value === "ssm") return;
       selectedPass = passes.value;
       const seq = ++request;
       label.textContent = "Ielādē H28 pārlidojumu…";
@@ -286,8 +303,14 @@
         if (seq === request) label.textContent = `Pārlidojumu neizdevās ielādēt: ${error.message}`;
       }
     });
+    product.addEventListener("change", () => activate(panelActive));
     return {
       async setArchive(bundle) {
+        // Existing operational snapshots contain H28 only. Never display today's
+        // SSM observations inside a historical snapshot.
+        product.disabled = Boolean(bundle);
+        product.value = bundle ? "hsaf" : "ssm";
+        ssm.activate(false);
         ++request;
         archivedAt = bundle?.capturedAt || null;
         if (bundle) {
@@ -310,6 +333,7 @@
           passBytes = undefined;
           if (active && toggle.checked) await loadProduct();
         }
+        activate(panelActive);
       },
       activate, selectCell,
     };

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import gzip
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -10,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
+    "scripts/ssm_archive.py", "scripts/update_ssm.py", "scripts/test_ssm.py", "scripts/package_ssm.py", "SSM_METHODOLOGY.md",
     ".gitignore", ".github/workflows/operations.yml", "README.md", "docs/OPERATIONS.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
     "data/archive/index.json", "data/risk_history/index.json",
@@ -31,7 +34,7 @@ EXACT = {
     "scripts/build_thermal_history.py", "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
     "data/thermal/checkpoint.npz", "data/thermal/metrics.bin.gz",
 }
-PREFIXES = ("src/", "vendor/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
+PREFIXES = ("src/", "vendor/", "data/ssm/", "data/grid_static/", "data/snow/layouts/", "data/tiles/",
             "data/thermal/history/", "data/frost/history/", "data/archive/snapshots/", "data/risk_history/", "data/hsaf/",
             "data/forecast_history/", "data/ifs/", "data/operational/")
 FORBIDDEN_SUFFIXES = {".csv", ".parquet", ".sqlite", ".db", ".rdata"}
@@ -81,6 +84,39 @@ def main() -> None:
         relative = f"data/hsaf/{entry['path']}"
         if not entry["path"].startswith("overpasses/") or relative not in tracked:
             raise RuntimeError(f"Missing H28 overpass: {relative}")
+    ssm = json.loads((ROOT / "data/ssm/index.json").read_text(encoding="utf-8"))
+    if ssm["dataset"] != "ssm_europe_1km_daily_v1" or ssm["reference"]["start"] != "2016-01-01" or ssm["reference"]["end"] != "2025-12-31":
+        raise RuntimeError("Wrong SSM product or reference period")
+    if ssm["point_layout_hash"] != hsaf["point_layout_hash"] or ssm["cell_count"] != hsaf["cell_count"]:
+        raise RuntimeError("SSM grid differs from KIRI")
+    def ssm_asset(relative, size):
+        if ".." in Path(relative).parts or Path(relative).is_absolute():
+            raise RuntimeError("Invalid SSM asset path")
+        path = f"data/ssm/{relative}"
+        if path not in tracked:
+            raise RuntimeError(f"Missing SSM asset: {path}")
+        raw = gzip.decompress((ROOT / path).read_bytes())
+        if len(raw) != size:
+            raise RuntimeError(f"Wrong SSM asset length: {path}")
+        return raw
+    current = ssm_asset(ssm["current_path"], ssm["cell_count"] * 3)
+    if hashlib.sha256(current).hexdigest()[:16] not in ssm["current_path"]:
+        raise RuntimeError("SSM current checksum differs")
+    ssm_ids = []
+    for code, group in ssm["municipalities"].items():
+        count = len(group["cell_ids"])
+        ssm_ids.extend(group["cell_ids"])
+        ssm_asset(group["climatology"], count * 366 * 9)
+        days = []
+        for month in group["history"]:
+            raw = ssm_asset(month["path"], count * len(month["dates"]))
+            if hashlib.sha256(raw).hexdigest()[:16] not in month["path"]:
+                raise RuntimeError("SSM history checksum differs")
+            days.extend(month["dates"])
+        if days != ssm["history_dates"]:
+            raise RuntimeError(f"SSM calendar differs: {code}")
+    if len(set(ssm_ids)) != ssm["cell_count"] or len(ssm_ids) != ssm["cell_count"]:
+        raise RuntimeError("Incomplete or duplicate SSM cells")
     operational = json.loads((ROOT / "data/operational/index.json").read_text(encoding="utf-8"))
     for entry in operational["snapshots"]:
         relative = f"data/operational/{entry['manifest_path']}"

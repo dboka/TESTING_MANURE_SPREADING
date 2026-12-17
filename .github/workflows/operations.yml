@@ -2,6 +2,11 @@ name: KIRI operational update
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_only:
+        description: Publish the validated repository data without acquiring new forecasts
+        type: boolean
+        default: false
   schedule:
     - cron: "35 0,6,12,18 * * *"
       timezone: Europe/Riga
@@ -51,7 +56,22 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-public.txt
       - run: pip install -r requirements-public.txt
+      - name: Update Copernicus SSM observations
+        id: ssm
+        if: inputs.publish_only != true
+        continue-on-error: true
+        env:
+          CDSE_USER: ${{ secrets.CDSE_USER }}
+          CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
+        run: python scripts/update_ssm.py
+      - name: Retain the previous SSM publication on acquisition failure
+        if: steps.ssm.outcome == 'failure'
+        run: |
+          git restore -- data/ssm
+          git clean -fd -- data/ssm
+          echo '::warning::SSM refresh failed; retained the previous publication'
       - name: Acquire, validate and snapshot independent sources
+        if: inputs.publish_only != true
         env:
           HSAF_USER: ${{ secrets.HSAF_USER }}
           HSAF_PASSWORD: ${{ secrets.HSAF_PASSWORD }}
@@ -61,10 +81,11 @@ jobs:
           python scripts/test_operational.py
           python scripts/test_frost_model.py
           python scripts/test_update_precipitation.py
+          python scripts/test_ssm.py
           node scripts/test_risk_parity.js
       - name: Stage and audit public data
         run: |
-          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/risk_history data/forecast_history data/operational data/nightly
+          git add -A -- data/snow data/precipitation data/ifs data/hsaf data/ssm data/risk_history data/forecast_history data/operational data/nightly
           python scripts/audit_public.py
           git diff --cached --check
       - name: Build one complete Pages artifact

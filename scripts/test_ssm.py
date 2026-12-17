@@ -6,10 +6,24 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
-from ssm_archive import calendar_day, export_months, pools, statistics
+from ssm_archive import calendar_day, export_months, export_overpasses, pools, statistics
 
 
 class SSMTests(unittest.TestCase):
+    def test_selected_footprints_preserve_gaps_and_empty_products(self):
+        days = ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]
+        values = np.array([[200, 0, 255, 255], [100, 255, 80, 255]], dtype="u1")
+        sources = [{"date": day, "Id": day, "Name": "source-"+day} for day in days]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            entries = export_overpasses(out, values, days, sources)
+            self.assertEqual([p["date"] for p in entries], days[1:])
+            self.assertEqual([p["cell_count"] for p in entries], [1, 1, 0])
+            self.assertEqual(list(gzip.decompress((out / entries[0]["path"]).read_bytes())), [0, 255])
+            self.assertEqual(list(gzip.decompress((out / entries[1]["path"]).read_bytes())), [255, 80])
+            # A later operational year retains the already archived December passes.
+            self.assertEqual(export_overpasses(out, values[:, :1], ["2027-01-01"], [], entries), entries)
+
     def test_linear_quantiles_match_numpy_with_missing_samples(self):
         rng = np.random.default_rng(42)
         values = rng.integers(0, 256, (200, 17), dtype="u1")

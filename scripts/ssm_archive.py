@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATASET = "ssm_europe_1km_daily_v1"
 START, END = "2016-01-01", "2025-12-31"
 FIELDS = ["p10", "p25", "p50", "p75", "p90", "count", "years"]
+PASS_START = "2026-12-03"
 RADIUS, MIN_COUNT, MIN_YEARS = 15, 20, 5
 
 
@@ -231,6 +232,26 @@ def export_months(out, history, days, offsets, code):
     return entries
 
 
+def export_overpasses(out, history, days, sources, previous=()):
+    """One actual CLMS daily footprint per date; never fill from another day."""
+    entries = {p["date"]: p for p in previous if p["date"] >= PASS_START}
+    positions = {day: n for n, day in enumerate(days)}
+    for source in sources:
+        day = source["date"]
+        if day < PASS_START or day not in positions:
+            continue
+        values = history[:, positions[day]]
+        raw = values.tobytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        path = f"overpasses/{day}_{digest[:16]}.bin.gz"
+        write_gzip(out / path, raw)
+        entries[day] = {"date": day, "path": path, "sha256": digest,
+                        "cell_count": int((values <= 200).sum()),
+                        "product_id": source["Id"], "product_name": source["Name"],
+                        "platform": source.get("platform"), "version": source.get("version")}
+    return [entries[day] for day in sorted(entries)]
+
+
 def build(args):
     hsaf, ids, _, _, digest = grid()
     days, matrix = read_matrix(args, START, END)
@@ -303,12 +324,15 @@ def publish(args):
     current_path = f"current/{current_key}.bin.gz"
     write_gzip(out / current_path, current.tobytes())
     sources = [read_json(args.archive / "daily" / d[:4] / (d+".json")) for d in all_days if d >= history_days[0]]
+    old_index = read_json(out / "index.json") if (out / "index.json").exists() else {}
+    overpasses = export_overpasses(out, history, history_days, sources, old_index.get("overpasses", []))
     write_json(out / "index.json", {"version": 1, "dataset": DATASET, "product": "Copernicus SSM v1", "unit": "percent saturation",
                "scale": 0.5, "nodata": 255, "point_layout_hash": hsaf["point_layout_hash"], "geometry_path": hsaf["geometry_path"],
                "cell_count": len(ids), "current_path": current_path, "current_record_bytes": 3,
                "history_dates": history_days, "latest_product_date": all_days[-1], "reference": reference,
                "latest_observation_date": next((history_days[n] for n in reversed(range(len(history_days))) if (history[:, n] <= 200).any()), None),
                "municipalities": municipalities, "sources": [{k: p.get(k) for k in ("date", "Id", "Name", "platform", "version")} for p in sources],
+               "overpasses": overpasses, "overpasses_start": PASS_START,
                "updated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     print(f"Published SSM: {len(ids)} cells; {len(history_days)} current-year days; reference {reference['reference_source_days']} days", flush=True)
 

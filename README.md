@@ -4,7 +4,7 @@ GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalu
 
 ## Copernicus SSM klimatoloģija
 
-**Kāpēc? → Mitrums** noklusējumā rāda Copernicus SSM v1. Klikšķis uz grida atver šā gada faktiskos Sentinel-1 SSM novērojumus uz **2016–2025** P10–P90 un P25–P75 joslām ar sezonālo mediānu. Karte rāda katras šūnas pēdējo novērojumu un tā dienu. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.
+**Kāpēc? → Mitrums** noklusējumā rāda vienu Copernicus SSM v1 novērojumu pārklājumu — jaunāko dienu ar derīgiem mērījumiem Latvijā. Izvēlnē var pārslēgt dienas produktus **no 2026. gada 3. decembra**; nav dažādu dienu salikuma, un šūna bez izvēlētās dienas mērījuma paliek tukša. Klikšķis uz grida salīdzina tieši izvēlēto novērojumu ar **2016–2025** P10–P90/P25–P75 joslām un sezonālo mediānu, izceļot izvēlēto datumu grafikā. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.
 
 Ārējais arhīvs glabā tikai Latvijas režģī paraugotas sākotnējās vērtības un avotu kontrolsummas. Vietne ielādē saspiestas klimatoloģijas un mēnešu rindas tikai izvēlētajai pašvaldībai. `scripts/ssm_archive.py` nodrošina atsākamu pilno iegūšanu, `scripts/update_ssm.py` papildina nesenos novērojumus esošajā operatīvajā darbplūsmā ar `CDSE_USER` un `CDSE_PASSWORD` Actions noslēpumiem. Pilns apraksts un binārie formāti: [SSM metodoloģija](SSM_METHODOLOGY.md).
 

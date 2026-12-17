@@ -24,9 +24,11 @@ Klimatoloģijas binārā secība ir šūna → 366 dienas → 9 baiti: piecas `u
 
 ## Karte un grafiks
 
-**Kāpēc? → Mitrums → Copernicus SSM** rāda pēdējo derīgo novērojumu katrai šūnai. Kartē krāso tikai šūnas ar novērojumu pēdējās 12 dienās attiecībā pret jaunākā pieejamā produkta dienu; kopējā produkta novecošanās tiek norādīta pēc 4 dienām. Šūnas panelī ir faktiskā novērojuma datums, un tas brīdina, ja novērojums ir vecāks par 12 dienām attiecībā pret šodienu. **Dienas produkts nenorāda precīzu pārlidojuma laiku.**
+**Kāpēc? → Mitrums → Copernicus SSM** rāda tikai vienas izvēlētas dienas faktisko novērojumu pārklājumu. Noklusējums ir jaunākais produkts ar vismaz vienu derīgu Latvijas mērījumu. Izvēlne piedāvā visus saglabātos dienu produktus **no 2026-12-03**, norādot platformu un derīgo šūnu skaitu. Arī tukši produkti ir pieejami un marķēti ar nulli novērojumu. Šūnas netiek aizpildītas ar citu dienu vērtībām. Produktu saraksts tiek papildināts automātiski un saglabā iepriekšējās dienas arī gadu mijā. **SSM dienas produkts var saturēt konkrētās dienas pārlidojumu daļas, bet nenorāda precīzu individuālā pārlidojuma laiku.**
 
-Klikšķis uz grida atver gaišo P10–P90 joslu, tumšāko P25–P75 joslu, raustītu mediānu un sarkanos šā gada faktiskos novērojumus. Punkti ir reāli mērījumi; savienojoša līnija ir vizuāls palīglīdzeklis tikai starp novērojumiem ne vairāk kā 12 dienu attālumā. Norāda jaunākās vērtības novirzi no sezonālās mediānas procentpunktos un atsauces paraugu skaitu. SSM klimatoloģija nav 30 gadu klimatiskā norma un nav izmantota izkliedes riska lēmumā.
+Klikšķis uz grida atver gaišo P10–P90 joslu, tumšāko P25–P75 joslu, raustītu mediānu un izvēlētā gada pieejamos faktiskos novērojumus. Vertikāla līnija atzīmē izvēlēto dienu; lielais punkts ir tieši izvēlētā produkta šūnas vērtība. Punkti ir reāli mērījumi; savienojoša līnija ir vizuāls palīglīdzeklis tikai starp novērojumiem ne vairāk kā 12 dienu attālumā. Norāda izvēlētās vērtības novirzi no tās dienas sezonālās mediānas procentpunktos un atsauces paraugu skaitu. Ja šūnai izvēlētajā novērojumā datu nav, parāda to un attiecīgās dienas mediānu bez izdomātas anomālijas. SSM klimatoloģija nav 30 gadu klimatiskā norma un nav izmantota izkliedes riska lēmumā.
+
+`overpasses/YYYY-MM-DD_<hash>.bin.gz` glabā vienas avota dienas nemainīgā KIRI secībā sakārtotās `uint8` vērtības un sākotnējos masku kodus. Indeksa `overpasses` ierakstos ir datums, avota UUID un nosaukums, platforma, versija, derīgo šūnu skaits un atspiesto baitu SHA-256. Šis pārklājums nav vairāku datumu jaunāko vērtību salikums.
 
 Esošie agrākie operatīvie momentuzņēmumi satur H28. Izvēloties tādu momentuzņēmumu, saskarne pārslēdzas uz H28 un neparāda šodienas SSM vērtības kā vēsturisku novērojumu.
 

@@ -102,6 +102,12 @@ def main() -> None:
     current = ssm_asset(ssm["current_path"], ssm["cell_count"] * 3)
     if hashlib.sha256(current).hexdigest()[:16] not in ssm["current_path"]:
         raise RuntimeError("SSM current checksum differs")
+    if not ssm.get("overpasses") or ssm["overpasses_start"] != "2026-12-03":
+        raise RuntimeError("SSM observation selection is missing")
+    for entry in ssm["overpasses"]:
+        raw = ssm_asset(entry["path"], ssm["cell_count"])
+        if hashlib.sha256(raw).hexdigest() != entry["sha256"] or sum(v <= 200 for v in raw) != entry["cell_count"]:
+            raise RuntimeError("SSM selected observation differs from its manifest")
     ssm_ids = []
     for code, group in ssm["municipalities"].items():
         count = len(group["cell_ids"])

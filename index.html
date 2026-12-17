@@ -13,7 +13,7 @@
     <script defer src="src/risk.js?v=thermal-1"></script>
     <script defer src="src/snow-map.js?v=thermal-2"></script>
     <script defer src="src/snow-map-webgl.js?v=thermal-1"></script>
-    <script defer src="src/ssm.js?v=ssm-1"></script>
+    <script defer src="src/ssm.js?v=ssm-passes-2"></script>
     <script defer src="src/moisture.js?v=ssm-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
     <script defer src="src/precipitation.js?v=operations-1"></script>
@@ -68,11 +68,11 @@
           <strong>Virskārtas mitrums</strong>
           <label for="moistureProduct">Satelīta produkts</label>
           <select id="moistureProduct"><option value="ssm">Copernicus SSM · klimatoloģija 2016–2025</option><option value="hsaf">H SAF H28 · pārlidojumi</option></select>
+          <label for="moisturePassSelect">Pārlidojums</label>
+          <select id="moisturePassSelect" aria-label="Satelīta novērojums"></select>
           <label class="moisture-toggle"><input id="moistureToggle" type="checkbox" checked /> Rādīt satelīta mitrumu kartē</label>
           <strong id="moistureTimeLabel">Ielādē mitruma datus…</strong>
           <div id="moistureMeta" class="snow-time-extent"></div>
-          <label for="moisturePassSelect">Pārlidojums</label>
-          <select id="moisturePassSelect" aria-label="Satelīta novērojums"></select>
           <div id="moistureLegend" class="moisture-legend" aria-label="Mitruma krāsas"></div>
           <p id="moistureNote" class="sidebar-note"></p>
           <p class="sidebar-note"><a href="SSM_METHODOLOGY.md" target="_blank" rel="noopener">SSM datu un klimatoloģijas metodoloģija</a></p>

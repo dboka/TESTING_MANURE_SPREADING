@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ssm_archive import ROOT, Tokens, catalog, export_months, grid, load_env, read_json, sample, write_gzip, write_json
+from ssm_archive import ROOT, PASS_START, Tokens, catalog, export_months, export_overpasses, grid, load_env, read_json, sample, write_gzip, write_json
 
 
 def main():
@@ -31,8 +31,9 @@ def main():
     if not products:
         raise RuntimeError("No recent SSM products in catalogue")
     known = {p["date"]: p for p in index["sources"]}
-    additions = [p for p in products if p["date"] not in known or known[p["date"]]["Id"] != p["Id"]]
-    if not additions:
+    additions = [p for p in products if p["date"] >= index["history_dates"][0] and
+                 (p["date"] not in known or known[p["date"]]["Id"] != p["Id"])]
+    if not additions and index.get("overpasses"):
         print("SSM already up to date")
         return
     last = max(index["latest_product_date"], products[-1]["date"])
@@ -64,7 +65,9 @@ def main():
         group["history"] = export_months(out, history, days, [positions[c] for c in group["cell_ids"]], code)
     path = f"current/{hashlib.sha256(current.tobytes()).hexdigest()[:16]}.bin.gz"
     write_gzip(out / path, current.tobytes())
+    overpasses = export_overpasses(out, history, days, list(known.values()), index.get("overpasses", []))
     index.update(current_path=path, history_dates=days, latest_product_date=last,
+                 overpasses=overpasses, overpasses_start=PASS_START,
                  latest_observation_date=next((days[n] for n in reversed(range(len(days))) if (history[:, n] <= 200).any()), None),
                  sources=[known[d] for d in sorted(known) if d >= days[0]],
                  updated_at_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))

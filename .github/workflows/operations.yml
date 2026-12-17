@@ -15,6 +15,7 @@ on:
     - cron: "50 21,3,9,15 * * *"
 
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -103,6 +104,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+      - name: Wait for Pages artifact registration
+        uses: actions/github-script@v8
+        with:
+          script: |
+            for (let attempt = 0; attempt < 18; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo, run_id: context.runId, per_page: 100,
+              });
+              if (data.artifacts.some(item => item.name === 'github-pages' && !item.expired)) return;
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error('Pages artifact upload completed, but registration is still unavailable');
       - name: Deploy coherent snapshot
         id: deployment
         uses: actions/deploy-pages@v5

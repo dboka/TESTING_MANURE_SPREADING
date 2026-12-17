@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 90
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -113,12 +113,26 @@ jobs:
               const { data } = await github.rest.actions.listWorkflowRunArtifacts({
                 ...context.repo, run_id: context.runId, per_page: 100,
               });
-              if (data.artifacts.some(item => item.name === 'github-pages' && !item.expired)) return;
+              if (data.artifacts.some(item => item.name === 'github-pages' && !item.expired)) {
+                // REST listing can become available before Pages can resolve it.
+                await new Promise(resolve => setTimeout(resolve, 15000));
+                return;
+              }
               await new Promise(resolve => setTimeout(resolve, 5000));
             }
             throw new Error('Pages artifact upload completed, but registration is still unavailable');
       - name: Deploy coherent snapshot
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait for Pages metadata propagation before retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/github-script@v8
+        with:
+          script: await new Promise(resolve => setTimeout(resolve, 20000));
+      - name: Retry coherent snapshot deployment
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
       - name: Notify on failure or recovery
         if: always()

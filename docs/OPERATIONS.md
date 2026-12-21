@@ -105,6 +105,9 @@ Future operational manifests store full thermal metrics as a content-addressed o
 The separate **Sasaluma snapshoti** button opens thermal-only publication slots
 with a selector, a time slider and previous/next controls. It displays the six
 thermal categories and cell metrics, without calculating or displaying total risk.
+Both captured and reconstructed slots use their own reference time and retained
+grid layout. Opening a slot does not load the current snow forecast or require
+its forecast version timestamp; archived slots remain available across dates.
 The workstation archives each prepared :25 product for its :35 Riga publication
 slot in `data/thermal/history/slots/<UTC-slot>/`. The index marks these entries
 with `thermal_snapshot`; their historical freshness uses the slot reference time.

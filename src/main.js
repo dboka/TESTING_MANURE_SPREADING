@@ -1090,6 +1090,12 @@ function loadSnowGeometry(forecast) {
 
 function updateSnowTimeLabel() {
   if (!snowForecast || snowHourIndex === undefined) return;
+  if (selectedArchive?.frostSnapshot) {
+    snowTimeLabel.textContent = "Sasaluma modeļa arhīvs";
+    snowTimeExtent.textContent = `Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}`;
+    riskTimeLabel.textContent = `Sasaluma snapshots: ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)}`;
+    return;
+  }
   if (selectedArchive?.reconstructed) {
     snowTimeLabel.textContent = "Sniega prognozes arhīva nav";
     snowTimeExtent.textContent = selectedArchive.thermalOnly
@@ -1625,14 +1631,13 @@ loadSnowMap().catch((error) => {
 KiriFrostSnapshots.create({
   begin() { ++mapDataSequence; ++snowSequence; },
   async openSnapshot(item, thermal, isCurrent) {
-    const snow = await loadSnowData();
+    const geometry = await loadSnowGeometry({ layout_root: `layouts/${thermal.layout}` });
     if (!isCurrent()) return;
     const at = item.reference_time_utc;
     const entry = { date: localDateHour(at).date, captured_at_utc: at,
       thermalOnly: true, frostSnapshot: true, reconstructed: item.reconstructed };
-    const forecast = { ...snow.forecast, hours: [at], first_hour_utc: at, last_hour_utc: at,
-      points: snow.forecast.points.map(point => [point[0], point[1], [-1]]) };
-    await loadSnowMap({ entry, forecast, config: snow.config, thermal, frost: null, stations: null });
+    if (!KiriFrost.decode(thermal, geometry)) throw new Error("Sasaluma snapshota kategorijas neatbilst režģim");
+    await loadSnowMap({ entry, ...KiriFrostSnapshots.mapData(item, thermal, geometry) });
   },
   async openLatest(isCurrent) {
     snowDataPromise = undefined;

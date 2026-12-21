@@ -8,6 +8,21 @@
       .sort((a, b) => Date.parse(a.reference_time_utc) - Date.parse(b.reference_time_utc));
   }
 
+  function mapData(entry, thermal, geometry) {
+    const at = entry.reference_time_utc;
+    if (!Number.isFinite(Date.parse(at)) || thermal.reference_time_utc !== at ||
+        thermal.layout !== geometry.point_layout_hash || thermal.cell_count !== geometry.cells.length) {
+      throw new Error("Nesakrīt sasaluma snapshota termiņš vai režģis");
+    }
+    // Historical rendering uses its retained layout, independently of live forecasts.
+    const pointCount = geometry.cells.reduce((count, cell) => Math.max(count, cell[1] + 1), 0);
+    const forecast = { hours: [at], first_hour_utc: at, last_hour_utc: at,
+      point_layout_hash: thermal.layout, layout_root: `layouts/${thermal.layout}`,
+      audit: { cell_count: geometry.cells.length },
+      points: Array.from({ length: pointCount }, () => [0, 0, [-1]]) };
+    return { forecast, config: {}, thermal, frost: null, stations: null };
+  }
+
   function create({ begin, openSnapshot, openLatest }) {
     const get = id => document.getElementById(`frostSnapshots${id}`);
     const button = get("Button"), panel = get("Panel"), select = get("Select");
@@ -79,7 +94,8 @@
         status.textContent = `${entry.reconstructed ? "Vēsturisks pārrēķins" : "Saglabāts modeļa rezultāts"} · novērojumi līdz ${stamp.format(new Date(data.data_time_utc))}.`;
       } catch (error) {
         if (sequence !== current) return;
-        position = snapshots.findIndex(item => item.key === appliedKey);
+        const appliedPosition = snapshots.findIndex(item => item.key === appliedKey);
+        position = appliedPosition >= 0 ? appliedPosition : index;
         sync();
         status.textContent = `Neizdevās atvērt snapshotu: ${error.message}`;
       }
@@ -119,7 +135,7 @@
     return { refresh, choose };
   }
 
-  const api = { entries, create };
+  const api = { entries, mapData, create };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.KiriFrostSnapshots = api;
 })();

@@ -4,7 +4,8 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
-const { entries, create } = require('../src/frost-snapshots.js');
+const vm = require('node:vm');
+const { entries, mapData, create } = require('../src/frost-snapshots.js');
 const frost = require('../src/frost.js');
 const root = path.resolve(__dirname, '..');
 const read = p => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
@@ -13,9 +14,10 @@ const snapshots = entries(history);
 const range = snapshots.filter(e => e.reference_time_utc >= '2026-12-12T22:35:00Z' &&
   e.reference_time_utc <= '2026-12-17T10:35:00Z');
 assert.equal(range.length, 19);
-for (let i = 0; i < range.length; i++) {
-  const entry = range[i];
-  if (i) assert.equal(Date.parse(entry.reference_time_utc)-Date.parse(range[i-1].reference_time_utc), 6*3600000);
+for (let i = 1; i < range.length; i++) {
+  assert.equal(Date.parse(range[i].reference_time_utc)-Date.parse(range[i-1].reference_time_utc), 6*3600000);
+}
+for (const entry of snapshots) {
   const prefix = 'data/thermal/history/' + entry.path;
   const meta = read(prefix + '/latest.json');
   assert(meta.thermal_snapshot);
@@ -52,6 +54,38 @@ global.fetch = async url => {
 };
 
 (async () => {
+  // Exercise the real map-opening and time-label paths with current forecasts unavailable.
+  const source = fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  let callbacks;
+  const opened=[];
+  const sandbox={
+    KiriFrostSnapshots:{entries,mapData,create(value){callbacks=value;}}, KiriFrost:frost,
+    loadSnowGeometry:async({layout_root})=>read(`data/snow/${layout_root}/cell_geometry.json`),
+    loadSnowData:async()=>{throw new Error('Current forecast unavailable');},
+    localDateHour:at=>({date:at.slice(0,10)}),
+    snowHourIndex:0, snowTimeLabel:{}, snowTimeExtent:{}, riskTimeLabel:{},
+    KiriSnow:{timeLabel(at){return new Intl.DateTimeFormat('lv-LV',{timeZone:'Europe/Riga',dateStyle:'short',timeStyle:'short'}).format(new Date(at));}},
+    async loadSnowMap(snapshot){
+      sandbox.selectedArchive=snapshot.entry;
+      sandbox.snowForecast=snapshot.forecast;
+      sandbox.thermalLatest=snapshot.thermal;
+      sandbox.updateSnowTimeLabel();
+      opened.push(snapshot);
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source.slice(source.indexOf('function updateSnowTimeLabel()'),source.indexOf('function layerMode()')),sandbox);
+  const start=source.indexOf('KiriFrostSnapshots.create({');
+  vm.runInContext(source.slice(start,source.indexOf('\nsetInterval(',start)),sandbox);
+  const captured=snapshots.find(e=>!e.reconstructed) || {...snapshots.at(-1),reconstructed:false};
+  for (const entry of [snapshots[0],captured,snapshots.at(-1)]) {
+    const meta=read('data/thermal/history/'+entry.path+'/latest.json');
+    await callbacks.openSnapshot(entry,meta,()=>true);
+    assert(sandbox.riskTimeLabel.textContent.startsWith('Sasaluma snapshots:'));
+    assert(!sandbox.snowTimeExtent.textContent.includes('Prognoze'));
+    assert(opened.at(-1).forecast.points.every(point=>point[2][0]===-1));
+  }
+  assert.equal(opened.length,3,'Both captured and reconstructed snapshots must work without the live forecast');
   const applied=[];
   let latest=false;
   const ui=create({ begin() {}, async openSnapshot(entry,data,isCurrent) {
@@ -70,5 +104,12 @@ global.fetch = async url => {
   await element('frostSnapshotsLatest').events.click();
   assert(latest);
   assert.equal(element('frostSnapshotsPanel').hidden,true);
-  console.log('Verified 19 six-hour thermal-only snapshots, checksums, historical freshness, slider races and return to current view');
+  elements.clear();
+  const broken=create({begin(){},async openSnapshot(){throw new Error('Temporarily unavailable');},async openLatest(){}});
+  await element('frostSnapshotsButton').events.click();
+  assert.equal(element('frostSnapshotsSelect').disabled,false,'A failed snapshot must not disable the archive');
+  assert.equal(element('frostSnapshotsSlider').disabled,false);
+  await broken.choose(0);
+  assert.equal(element('frostSnapshotsNext').disabled,false);
+  console.log(`Verified ${snapshots.length} archived slots, captured and reconstructed map dates, forecast independence, historical freshness, slider races and failure recovery`);
 })().catch(error => { console.error(error); process.exitCode=1; });

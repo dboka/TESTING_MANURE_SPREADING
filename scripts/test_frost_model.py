@@ -127,11 +127,11 @@ class ThermalTest(unittest.TestCase):
         for phases, expected, state, frost, thaw in [
             ([(73, 4, 0, 0)], UNFROZEN, UNFROZEN, 0, 0),
             ([(6, -2, 0, 0)], FREEZING, FREEZING, 10.8, 0),
-            ([(24, -4, 0, 0), (2, 2, 0, 0)], FROZEN, FROZEN, 88.86, 3.6),
-            ([(24, -4, 0, 0), (8, 3, 0, 0)], PARTIAL, PARTIAL, 76.64, 22.4),
+            ([(24, -4, 0, 0), (2, 2, 0, 0)], FROZEN, FROZEN, 80.4, 3.6),
+            ([(24, -4, 0, 0), (8, 3, 0, 0)], PARTIAL, PARTIAL, 24.0, 22.4),
             ([(24, -4, 0, 0), (8, 3, 0, 0), (4, -4, 0, 0)],
-             FROZEN, FROZEN, 91.84, 7.2),
-            ([(48, -5, 10, 0), (24, 3, 6, 0.2)], MELTING, PARTIAL, 69.4380, 38.8702),
+             FREEZING, FREEZING, 39.2, 7.2),
+            ([(48, -5, 10, 0), (24, 3, 6, 0.2)], MELTING, UNFROZEN, 0, 0),
             ([(73, 4, 0, 0), (1, 4, missing, 0)], UNKNOWN, UNKNOWN, 0, 0),
         ]:
             with self.subTest(expected=expected, phases=phases):
@@ -144,9 +144,9 @@ class ThermalTest(unittest.TestCase):
     def test_compaction_fresh_snow_and_missing_rain(self):
         for cooling, warm, expected in [
             ((48, -5, 10, 0), (24, .4, 8, 0), FROZEN),
-            ((48, -5, 10, 0), (24, 3, 9, 0), PARTIAL),
+            ((48, -5, 10, 0), (24, 3, 9, 0), UNFROZEN),
             ((48, -5, 10, 0), (24, 3, 13, 1), PARTIAL),
-            ((48, -5, 10, 0), (24, 3, 6, np.nan), PARTIAL),
+            ((48, -5, 10, 0), (24, 3, 6, np.nan), UNFROZEN),
         ]:
             self.model = ThermalState(1, C)
             self.assertEqual(self.simulate([cooling, warm])[0], expected)
@@ -300,6 +300,22 @@ class ThermalTest(unittest.TestCase):
         stale, _ = deep.hour(datetime(2026, 12, 4, tzinfo=UTC))
         self.assertTrue(np.isnan(stale[0].item()))
         self.assertEqual(stale[1].item(), 0)
+
+    def test_v4_cap_and_historical_soil_quality(self):
+        self.assertEqual((C['version'], C['thaw_rate'], C['frost_cap_degree_hours']), (4, 3, 436))
+        self.model = ThermalState(1, C)
+        _, state, metrics, _ = self.simulate([(200, -8, 0, 0)])
+        self.assertEqual(state, FROZEN)
+        self.assertEqual(metrics['frost'], 436)
+        import update_frost
+        payload = {'date': '2026-12-01', 'stations': [
+            {'id': ident, 'x_lks92': i*1000, 'y_lks92': 0,
+             'history': [['2026-11-29', -1.]],
+             'history_quality': {'2026-11-29': {'fi': 'R' if i == 5 else '', 'fii': ''}}}
+            for i, ident in enumerate(sorted(update_frost.REAL_IDS))]}
+        deep = DeepGrid(np.array([[0, 0]]), payload, C)
+        _, metadata = deep.hour(datetime(2026, 11, 30, tzinfo=UTC))
+        self.assertEqual(metadata[1], 5, 'Historical rejected flags must exclude the station')
 
 
 if __name__ == "__main__":

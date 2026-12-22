@@ -2,9 +2,15 @@
 
 GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā. Četras operatīvās pārbaudes dienā un to arhīvs ir aprakstīti [darbības dokumentācijā](docs/OPERATIONS.md).
 
-## Sasaluma modeļa novembra arhīvs
+## V4 sasaluma modelis un riska laika slīdnis
 
-Datuma izvēlnē ir **katra 2026. gada novembra diena**, arī 1.–2. decembris, ar atzīmi **“sasaluma modelis · 12.00”**. Izvēle automātiski atver sasaluma karti; klikšķis uz 1 km šūnas rāda izvēlētās dienas modeļa aprēķinus. Atskaites laiks ir 12.00 Rīgā. Tas ir pašreizējā modeļa vēsturisks pārrēķins no tā laika stundu novērojumiem, iesildīts no 1. augusta. Novembra ievaddati nepārsniedz izvēlēto atskaites laiku; tā nav tolaik izdotā prognoze. [Metodoloģija](FROST_METHODOLOGY.md).
+Kartē ieviests V4 ar **atkušanas koeficientu 3** un **sasaluma indeksa griestiem 436 °C·h**. Apakšējais **Riska laiks** slīdnis rāda kopējo izkliedes risku no **2026. gada 1. novembra**, četrus termiņus dienā (00:35, 06:35, 12:35 un 18:35 Latvijas laikā). Pēdējā pozīcija un poga **Aktuāli** atgriež jaunāko karti. Novērojumu integrācija un iesildīšana sākas 1. augustā.
+
+Vēstures kartē sasalums ir V4 pārrēķins no novērojumiem līdz izvēlētajam termiņam. Sniegam pievieno jaunāko saglabāto prognozi, kura bija pieejama līdz šim laikam, satur izvēlēto stundu un nav novecojusi. Ja sniega prognozes nav, sasaluma ierobežojums joprojām iekrāso šūnu sarkanu; bez zināma ierobežojuma vai brīdinājuma kopējais risks ir pelēks. Trūkstoša prognoze netiek uzskatīta par 0 cm. **Kāpēc? → Sasalums** rāda tā paša V4 termiņa kategoriju un šūnas aprēķinus.
+
+2026. gada 22. decembra ieviešanā pārrēķināti **207 sešu stundu termiņi** visām **64 579 šūnām**, līdz 22.12. plkst. 12:35. Agrākie dienas termiņi un izvēlnes sasaistes arī pārrēķinātas V4; operatīvo avotu nemaināmie arhīvi saglabāti. Turpmāk autorizētās darbstacijas `publish_thermal_local.py` turpina ar V4 konfigurāciju un kontrolpunktu. GitHub saņem atvasinātus rezultātus; tam nav vajadzīgs novērojumu datubāzes pieslēgums.
+
+[Metodoloģija](FROST_METHODOLOGY.md). Modeļa versijas maiņai paredzēts `scripts/rebuild_thermal_history.py --start 2026-11-01T00:00:00+02:00`: viena nepārtraukta stundas integrācija, konfigurācijai atbilstošs kontrolpunkts un atsevišķa versijas mape. Skripts atsakās pārrakstīt jau pabeigtu šīs versijas pārrēķinu.
 
 ## Copernicus SSM klimatoloģija
 

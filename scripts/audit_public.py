@@ -36,6 +36,7 @@ EXACT = {
     "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",
     "scripts/frost_observations.py", "scripts/frost_spatial.py", "scripts/publish_thermal_local.py",
     "scripts/build_thermal_history.py", "scripts/build_frost_snapshots.py", "scripts/thermal_snapshots.py",
+    "scripts/rebuild_thermal_history.py",
     "scripts/test_frost_model.py", "data/thermal/config.json", "data/thermal/latest.json",
     "data/thermal/checkpoint.npz", "data/thermal/metrics.bin.gz",
 }
@@ -129,6 +130,10 @@ def main() -> None:
     if len(set(ssm_ids)) != ssm["cell_count"] or len(ssm_ids) != ssm["cell_count"]:
         raise RuntimeError("Incomplete or duplicate SSM cells")
     thermal_history = json.loads((ROOT / "data/thermal/history/index.json").read_bytes())
+    thermal_config = json.loads((ROOT / "data/thermal/config.json").read_bytes())
+    thermal_latest = json.loads((ROOT / "data/thermal/latest.json").read_bytes())
+    if thermal_latest["version"] != thermal_config["version"] or thermal_history["model_version"] != thermal_config["version"]:
+        raise RuntimeError("The configured, current and historical thermal model versions differ")
     for key, entry in thermal_history["entries"].items():
         if ".." in Path(entry["path"]).parts or Path(entry["path"]).is_absolute():
             raise RuntimeError("Invalid thermal history path")
@@ -137,6 +142,8 @@ def main() -> None:
             if f"{root}/{name}" not in tracked:
                 raise RuntimeError(f"Missing thermal history asset: {root}/{name}")
         meta = json.loads((ROOT / root / "latest.json").read_bytes())
+        if meta["version"] != thermal_history["model_version"]:
+            raise RuntimeError(f"Thermal history model version differs: {key}")
         classes = base64.b64decode(meta["classes"], validate=True)
         if meta["layout"] != hsaf["point_layout_hash"] or meta["cell_count"] != hsaf["cell_count"] or len(classes) != meta["cell_count"] * 2:
             raise RuntimeError(f"Thermal history grid differs: {key}")

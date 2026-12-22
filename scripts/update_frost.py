@@ -26,7 +26,7 @@ from pyproj import Transformer
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data" / "frost"
-START = date(2026, 9, 1)
+START = date(2026, 8, 1)
 RIGA = ZoneInfo("Europe/Riga")
 POWER = 2
 REAL_IDS = {"RIDM99MS", "RIDO99MS", "RILP99PA", "RIPR99PA", "RISI99PA", "RIST99PA"}
@@ -281,15 +281,18 @@ def main():
             latest_errors.append(float(estimate[0]) / 1000 - eligible[latest_day][ident])
         loo_rmse_c = round(float(np.sqrt(np.mean(np.square(latest_errors)))), 2)
         station_history = defaultdict(list)
+        history_quality = defaultdict(dict)
         for row in rows:
             if row["station_id"] in REAL_IDS:
                 station_history[row["station_id"]].append([row["date"], row["value_c"]])
+                history_quality[row["station_id"]][row["date"]] = {"fi": row["fi"], "fii": row["fii"]}
         latest_quality = {row["station_id"]: {
             "regular": row["regular"], "fi": row["fi"], "fii": row["fii"],
             "validation": row["validation"],
         } for row in rows if row["date"] == latest_day and row["station_id"] in REAL_IDS}
         station_payload = [{**stations[ident], "value_c": eligible[latest_day][ident],
                             "quality": latest_quality[ident],
+                            "history_quality": history_quality[ident],
                             "history": station_history[ident]} for ident in sorted(REAL_IDS)]
         end_local = datetime.combine(date.fromisoformat(latest_day) + timedelta(days=1), time.min, RIGA)
         data_time_utc = end_local.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -327,7 +330,7 @@ def main():
             for path in (staging / "history").glob("*.json"):
                 path.replace(OUTPUT / "history" / path.name)
             (staging / "stations.json").replace(OUTPUT / "stations.json")
-            (staging / "source.csv").replace(OUTPUT / "source" / "tpt15a_daily_since_2026-09-01.csv")
+            (staging / "source.csv").replace(OUTPUT / "source" / f"tpt15a_daily_since_{START.isoformat()}.csv")
             (staging / "latest.json").replace(OUTPUT / "latest.json")
         print(f"TPT15A: {len(rows)} raw observations; {len(dates)} surfaces; "
               f"{rebuilt} recalculated; latest {latest_day} from six stations; {len(ids)} KIRI cells", flush=True)

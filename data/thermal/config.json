@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "initial_month": 8,
   "initial_day": 1,
   "warmup_hours": 1440,
@@ -76,8 +76,8 @@
   "deep_cold_rate": 0.3,
   "deep_warm_rate": 0.2,
   "deep_thaw_protection": 0.75,
-  "thaw_rate": 0.65,
-  "frost_cap_degree_hours": 1000,
+  "thaw_rate": 3.0,
+  "frost_cap_degree_hours": 436.0,
   "thaw_cap_degree_hours": 1000,
   "thaw_refreeze_rate": 1.0,
   "freeze_onset_degree_hours": 8,

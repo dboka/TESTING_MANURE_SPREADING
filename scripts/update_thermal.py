@@ -148,7 +148,8 @@ class DeepGrid:
         for ident, station in self.stations.items():
             for day, value in station.get("history", []):
                 if day <= payload["date"] and config["deep_bounds_c"][0] <= value <= config["deep_bounds_c"][1]:
-                    quality = (station.get("quality") or {}) if day == payload["date"] else {}
+                    quality = station.get("history_quality", {}).get(day,
+                        (station.get("quality") or {}) if day == payload["date"] else {})
                     flags = quality.get("fi", "") + quality.get("fii", "")
                     if not any(flag in flags for flag in config["deep_rejected_flags"]):
                         self.days[date.fromisoformat(day)][ident] = (value, flags)

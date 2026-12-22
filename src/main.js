@@ -450,17 +450,6 @@ function renderSelectedCell() {
   if (!selectedCellContext || !selectedCellFeature) return;
   const { point, forecast, config, match, cellId } = selectedCellContext;
   const now = evaluationNow();
-  if (selectedArchive?.frostSnapshot) {
-    selectedCellContext.result = null;
-    cellResult.className = "cell-result";
-    resultStatus.textContent = "";
-    resultReasons.replaceChildren();
-    resultMeta.textContent = "";
-    whyCellButton.hidden = true;
-    frostHistoryPanel.hidden = true;
-    renderThermalCell();
-    return;
-  }
   const snowResult = KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, cellId, now);
   const result = withFrostModel(snowResult, cellId, now);
   selectedCellContext.result = result;
@@ -488,7 +477,9 @@ function renderSelectedCell() {
   const frostMeta = result.models.frost.value !== null
     ? ` · Augsne ${result.models.frost.observed_date} · Tuvākā stacija ${result.models.frost.nearest_station_km.toLocaleString("lv-LV", { maximumFractionDigits: 1 })} km`
     : "";
-  if (selectedArchive?.reconstructed) {
+  if (selectedArchive?.riskTimeline) {
+    resultMeta.textContent = `V4 sasaluma pārrēķins · ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)} · ${selectedArchive.snowMissing ? "Sniega prognoze nav saglabāta. Pelēks statuss nozīmē nepilnīgu kopējā riska novērtējumu." : "Tobrīd pieejamā sniega prognoze."}`;
+  } else if (selectedArchive?.reconstructed) {
     resultMeta.textContent = selectedArchive.thermalOnly
       ? `${time}Sasaluma modeļa vēsturisks pārrēķins plkst. 12.00 Rīgā no tā laika stundu novērojumiem. Kopējā riska prognozes arhīva nav.`
       : `${time}Sniega prognozes arhīva nav; šis ir no 15 cm temperatūras atjaunots skats${frostMeta}.`;
@@ -1090,10 +1081,10 @@ function loadSnowGeometry(forecast) {
 
 function updateSnowTimeLabel() {
   if (!snowForecast || snowHourIndex === undefined) return;
-  if (selectedArchive?.frostSnapshot) {
-    snowTimeLabel.textContent = "Sasaluma modeļa arhīvs";
-    snowTimeExtent.textContent = `Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}`;
-    riskTimeLabel.textContent = `Sasaluma snapshots: ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)}`;
+  if (selectedArchive?.riskTimeline) {
+    riskTimeLabel.textContent = `Riska laiks: ${KiriSnow.timeLabel(selectedArchive.captured_at_utc)}`;
+    snowTimeLabel.textContent = selectedArchive.snowMissing ? "Sniega prognozes arhīva nav" : riskTimeLabel.textContent;
+    snowTimeExtent.textContent = `Sasaluma modelis V4 · novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}`;
     return;
   }
   if (selectedArchive?.reconstructed) {
@@ -1175,17 +1166,15 @@ function showForecastLayer() {
 }
 
 function syncView() {
-  const frostSnapshot = !!selectedArchive?.frostSnapshot;
-  document.body.classList.toggle("frost-snapshot-only", frostSnapshot);
-  document.querySelector(".topbar h1").textContent = frostSnapshot ? "Sasaluma modelis" : "Izkliedes risks";
-  viewButton.hidden = frostSnapshot;
-  snapshotSelect.disabled = frostSnapshot || archiveEntries.length === 0;
+  document.querySelector(".topbar h1").textContent = "Izkliedes risks";
+  viewButton.hidden = false;
+  snapshotSelect.disabled = archiveEntries.length === 0;
   riskView.hidden = viewMode !== "risk";
   whyView.hidden = viewMode !== "why";
   viewButton.textContent = viewMode === "risk" ? "Kāpēc?" : "Atpakaļ uz risku";
   whyCellButton.hidden = viewMode !== "risk";
-  const historyNotice = frostSnapshot
-    ? `${selectedArchive.reconstructed ? "Vēsturisks pārrēķins" : "Saglabāts sasaluma modelis"} uz ${operationStamp.format(new Date(selectedArchive.captured_at_utc))}. Izmantoti novērojumi līdz šim termiņam.`
+  const historyNotice = selectedArchive?.riskTimeline
+    ? `V4 sasaluma pārrēķins uz ${operationStamp.format(new Date(selectedArchive.captured_at_utc))}. ${selectedArchive.snowMissing ? "Sniega prognoze nav saglabāta; sasaluma risks ir novērtēts atsevišķi." : "Pievienota tajā laikā pieejamā sniega prognoze."}`
     : selectedArchive?.reconstructed
     ? selectedArchive.thermalOnly
       ? "Sasaluma modeļa vēsturisks pārrēķins · plkst. 12.00 Rīgā. Izmantoti tikai novērojumi līdz šim laikam; iesildīšana no 1. augusta. Tā nav tolaik izdotā prognoze."
@@ -1330,7 +1319,12 @@ async function loadSnowMap(snapshot) {
   snowConfig = config;
   let first;
   let last;
-  if (snapshot?.entry.operational) {
+  if (snapshot?.entry.riskTimeline) {
+    const target = new Date(Math.floor(Date.parse(snapshot.entry.captured_at_utc) / 3600000) * 3600000).toISOString().replace(".000Z", "Z");
+    first = forecast.hours.indexOf(target);
+    if (first < 0 && snapshot.entry.snowMissing) first = 0;
+    last = first;
+  } else if (snapshot?.entry.operational) {
     first = forecast.hours.indexOf(snapshot.entry.forecast_hour_utc);
     last = first;
   } else if (snapshot) {
@@ -1360,7 +1354,7 @@ async function loadSnowMap(snapshot) {
   } else snowHourIndex = first;
   snowTimeSlider.max = String(maxOffset);
   snowTimeSlider.value = String(Math.max(0, snowHourIndex - first));
-  snowTimeSlider.disabled = first < 0 || !!snapshot?.entry.operational;
+  snowTimeSlider.disabled = first < 0 || !!snapshot?.entry.operational || !!snapshot?.entry.riskTimeline;
   updateSnowTimeLabel();
   const desired = layerMode() || "snow";
   if (!snowMapLayer || snowMapLayer.cells !== cells || snowMapLayer.points !== forecast.points ||
@@ -1628,22 +1622,64 @@ loadSnowMap().catch((error) => {
   showStatus(`Prognozes dati nav pieejami: ${error.message}`);
 });
 
-KiriFrostSnapshots.create({
+let riskSnowSourcesPromise;
+const riskSnowCache = new Map();
+async function loadRiskTimelineSnow(at, layout) {
+  try {
+    if (!riskSnowSourcesPromise) riskSnowSourcesPromise = Promise.all([
+      fetch(`${DATA_ROOT}/archive/index.json`).then(r => r.ok ? r.json() : { snapshots: [] }),
+      fetch(`${DATA_ROOT}/forecast_history/index.json`).then(r => r.ok ? r.json() : { snapshots: [] }),
+    ]).then(([daily, versions]) => [
+      ...daily.snapshots.filter(e => e.config_path).map(e => ({ at: e.captured_at_utc,
+        forecast: `${DATA_ROOT}/archive/${e.forecast_path}`, config: `${DATA_ROOT}/archive/${e.config_path}` })),
+      ...versions.snapshots.map(e => ({ at: e.captured_at_utc,
+        forecast: `${DATA_ROOT}/forecast_history/${e.forecasts.snow.path}`, compressed: true,
+        config: `${DATA_ROOT}/snow/config.json` })),
+    ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))).catch(error => {
+      riskSnowSourcesPromise = undefined; throw error;
+    });
+    const sources = await riskSnowSourcesPromise;
+    const hour = new Date(Math.floor(Date.parse(at) / 3600000) * 3600000).toISOString().replace(".000Z", "Z");
+    for (const source of sources.filter(e => Date.parse(e.at) <= Date.parse(at) && Date.parse(at) - Date.parse(e.at) < 48 * 3600000)) {
+      if (!riskSnowCache.has(source.forecast)) riskSnowCache.set(source.forecast, Promise.all([
+        fetch(source.forecast).then(async response => {
+          if (!response.ok) throw new Error("Sniega arhīvs nav pieejams");
+          return source.compressed ? new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json() : response.json();
+        }),
+        fetch(source.config).then(r => { if (!r.ok) throw new Error("Sniega konfigurācija nav pieejama"); return r.json(); }),
+      ]).then(([forecast, config]) => ({ forecast, config })).catch(error => {
+        riskSnowCache.delete(source.forecast); throw error;
+      }));
+      const data = await riskSnowCache.get(source.forecast);
+      const age = (Date.parse(at) - Date.parse(data.forecast.source_updated_at_utc || data.forecast.downloaded_at_utc)) / 3600000;
+      if (data.forecast.point_layout_hash === layout && data.forecast.hours.includes(hour) && age >= 0 && age <= data.config.stale_after_hours) return data;
+    }
+  } catch (error) { console.warn("Sniega vēsture nav pieejama", error); }
+  return null;
+}
+
+const riskTimeline = KiriRiskTimeline.create({
   begin() { ++mapDataSequence; ++snowSequence; },
   async openSnapshot(item, thermal, isCurrent) {
     const geometry = await loadSnowGeometry({ layout_root: `layouts/${thermal.layout}` });
     if (!isCurrent()) return;
     const at = item.reference_time_utc;
+    const historicalSnow = await loadRiskTimelineSnow(at, thermal.layout);
+    if (!isCurrent()) return;
     const entry = { date: localDateHour(at).date, captured_at_utc: at,
-      thermalOnly: true, frostSnapshot: true, reconstructed: item.reconstructed };
-    if (!KiriFrost.decode(thermal, geometry)) throw new Error("Sasaluma snapshota kategorijas neatbilst režģim");
-    await loadSnowMap({ entry, ...KiriFrostSnapshots.mapData(item, thermal, geometry) });
+      riskTimeline: true, snowMissing: !historicalSnow };
+    if (!KiriFrost.decode(thermal, geometry)) throw new Error("Modeļa kategorijas neatbilst režģim");
+    const data = KiriRiskTimeline.mapData(item, thermal, geometry);
+    if (historicalSnow) Object.assign(data, historicalSnow);
+    await loadSnowMap({ entry, ...data });
+    return historicalSnow
+      ? "V4 sasaluma pārrēķins un tobrīd pieejamā sniega prognoze."
+      : "V4 sasaluma pārrēķins. Sniega prognoze nav saglabāta; kopējam riskam trūkst datu.";
   },
   async openLatest(isCurrent) {
     snowDataPromise = undefined;
     frostDataPromise = undefined;
     if (!isCurrent()) return;
-    viewMode = "risk";
     snapshotSelect.value = "latest";
     await loadSnowMap();
   },

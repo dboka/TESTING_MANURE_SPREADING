@@ -40,7 +40,6 @@ DIRECTORIES = (
     "data/ssm",
     "data/ifs",
     "data/forecast_history",
-    "data/thermal/history",
     "data/operational/objects",
     "data/operational/snapshots",
 )
@@ -77,6 +76,21 @@ def main() -> None:
         if not source.stem.isdigit():
             raise RuntimeError(f"Unexpected frost history file: {source.name}")
         copy_json(source.relative_to(ROOT).as_posix())
+    # Ship the active model's indexed products; retain older versions in Git.
+    # Including superseded V3 metric grids would exceed the Pages size limit.
+    copy_json("data/thermal/history/index.json")
+    thermal = json.loads((ROOT / "data/thermal/history/index.json").read_bytes())
+    for entry in thermal["entries"].values():
+        relative = Path(entry["path"])
+        if relative.is_absolute() or ".." in relative.parts:
+            raise RuntimeError(f"Invalid thermal history path: {relative}")
+        for name in ("latest.json", "metrics.bin.gz"):
+            source = ROOT / "data/thermal/history" / relative / name
+            if not source.is_file() or source.is_symlink():
+                raise RuntimeError(f"Missing or linked thermal file: {source}")
+            destination = OUTPUT / source.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
     archive = json.loads((ROOT / "data/archive/index.json").read_text(encoding="utf-8"))
     for entry in archive["snapshots"]:
         for key in ("forecast_path", "config_path", "frost_path", "stations_path"):
@@ -98,6 +112,9 @@ def main() -> None:
             word in relative.as_posix().lower() for word in ("clidata", "tpt15", "htdry", "source")
         ):
             raise RuntimeError(f"Forbidden Pages file: {relative}")
+    size = sum(path.stat().st_size for path in files)
+    if size >= 1_000_000_000:
+        raise RuntimeError(f"Pages artifact exceeds 1 GB: {size} bytes")
     print(f"Pages artifact: {len(files)} public files")
 
 

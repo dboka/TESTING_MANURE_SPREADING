@@ -7,7 +7,7 @@
     <title>Kūtsmēslu izkliedes karte</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=frost-slots-1" />
+    <link rel="stylesheet" href="src/styles.css?v=v4-risk-1" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
     <script defer src="src/risk.js?v=thermal-1"></script>
@@ -17,9 +17,9 @@
     <script defer src="src/moisture.js?v=ssm-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
     <script defer src="src/precipitation.js?v=operations-1"></script>
-    <script defer src="src/frost.js?v=frost-slots-1"></script>
-    <script defer src="src/frost-snapshots.js?v=2"></script>
-    <script defer src="src/main.js?v=frost-archive-2"></script>
+    <script defer src="src/frost.js?v=v4-risk-1"></script>
+    <script defer src="src/risk-timeline.js?v=v4-1"></script>
+    <script defer src="src/main.js?v=v4-risk-1"></script>
   </head>
   <body>
     <main class="app">
@@ -28,7 +28,7 @@
       <header class="topbar">
         <div><span class="eyebrow">KIRI</span><h1>Izkliedes risks</h1></div>
         <div class="top-actions">
-          <select id="snapshotSelect" aria-label="Kartes datums" disabled>
+          <select id="snapshotSelect" hidden aria-label="Kartes datums" disabled>
             <option value="latest">Aktuāli</option>
           </select>
           <button id="backButton" type="button" hidden>Visa Latvija</button>
@@ -36,23 +36,16 @@
         </div>
       </header>
 
-      <button id="frostSnapshotsButton" class="frost-snapshots-button" type="button"
-        aria-expanded="false" aria-controls="frostSnapshotsPanel">Sasaluma snapshoti</button>
-      <section id="frostSnapshotsPanel" class="frost-snapshots-panel" aria-label="Sasaluma modeļa snapshoti" hidden>
-        <div class="frost-snapshots-heading"><strong>Sasaluma modeļa snapshoti</strong>
-          <button id="frostSnapshotsClose" type="button" aria-label="Aizvērt snapshotu logu">×</button></div>
-        <p class="sidebar-note">00:35 · 06:35 · 12:35 · 18:35 pēc Latvijas laika.</p>
-        <label for="frostSnapshotsSelect">Saglabātais termiņš</label>
-        <select id="frostSnapshotsSelect" disabled></select>
-        <label for="frostSnapshotsSlider" class="frost-snapshots-label"><strong id="frostSnapshotsTime">Ielādē snapshotus…</strong></label>
-        <input id="frostSnapshotsSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Sasaluma snapshotu laika slīdnis" />
-        <div class="frost-snapshots-navigation">
-          <button id="frostSnapshotsPrevious" type="button" disabled aria-label="Iepriekšējais snapshots">←</button>
-          <span id="frostSnapshotsCount"></span>
-          <button id="frostSnapshotsNext" type="button" disabled aria-label="Nākamais snapshots">→</button>
+      <section id="riskTimelinePanel" class="risk-timeline" aria-label="Izkliedes riska laiks">
+        <div class="risk-timeline-heading"><label for="riskTimelineSlider">Riska laiks · <strong id="riskTimelineTime">Aktuāli</strong></label>
+          <button id="riskTimelineLatest" type="button">Aktuāli</button></div>
+        <div class="risk-timeline-navigation">
+          <button id="riskTimelinePrevious" type="button" disabled aria-label="Iepriekšējais riska termiņš">←</button>
+          <input id="riskTimelineSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Riska laika slīdnis" />
+          <button id="riskTimelineNext" type="button" disabled aria-label="Nākamais riska termiņš">→</button>
         </div>
-        <p id="frostSnapshotsStatus" class="sidebar-note" role="status"></p>
-        <button id="frostSnapshotsLatest" type="button">Atgriezties uz “Aktuāli”</button>
+        <div class="risk-timeline-extent"><span id="riskTimelineStart">01.11.2026.</span><span id="riskTimelineCount"></span><span>Aktuāli</span></div>
+        <p id="riskTimelineStatus" class="sidebar-note" role="status">Ielādē riska vēsturi…</p>
       </section>
 
       <section id="riskView" class="sidebar" aria-label="Riska karte">
@@ -134,7 +127,7 @@
           </div>
         </section>
         <section id="frostControls" class="frost-controls" aria-label="Sasaluma dati" hidden>
-          <strong>Augsnes termiskais stāvoklis</strong>
+          <strong>Augsnes termiskais stāvoklis · V4</strong>
           <div id="thermalDate" class="snow-time-extent" role="status">Ielādē novērtējumu…</div>
           <div class="frost-legend thermal-legend" aria-label="Termiskā stāvokļa kategorijas">
             <span><i></i>Nesasalusi augsne</span>
@@ -177,7 +170,7 @@
           <button id="whyCellButton" type="button">Skatīt pamatojumu →</button>
           <section id="thermalCell" class="frost-history thermal-cell" hidden></section>
           <div id="frostHistory" class="frost-history" hidden>
-            <strong>Temperatūras gaita kopš 1. septembra</strong>
+            <strong>Temperatūras gaita kopš 1. augusta</strong>
             <svg id="frostChart" viewBox="0 0 300 130" role="img" aria-label="Šūnas interpolētās augsnes temperatūras vēsture"></svg>
             <div id="frostChartMeta"></div>
           </div>

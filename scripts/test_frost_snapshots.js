@@ -76,7 +76,8 @@ global.fetch=async url=> {
  vm.createContext(sandbox);
  const start=source.indexOf('let riskSnowSourcesPromise;');
  vm.runInContext(source.slice(start,source.indexOf('\nsetInterval(',start)),sandbox);
- for(const entry of [terms[0],terms.at(-1)]) {
+ // Fixed historical fixtures must remain testable during future forecast outages.
+ for(const entry of [terms[0],terms[206]]) {
   const meta=read('data/thermal/history/'+entry.path+'/latest.json');
   await callbacks.openSnapshot(entry,meta,()=>true);
   const data=opened.at(-1);
@@ -96,7 +97,7 @@ global.fetch=async url=> {
   }
  }
  assert(opened[0].entry.snowMissing);
- assert(!opened.at(-1).entry.snowMissing,'Recent terms must include the available historical snow forecast');
+ assert(!opened.at(-1).entry.snowMissing,'The retained December fixture includes a historical snow forecast');
  const missing=risk.evaluatePoint([-1],{hours:['2026-10-31T22:00:00Z']}, {},0,1,new Date(terms[0].reference_time_utc));
  assert.equal(risk.withThermal(missing,{category:3,independent:3,data_time_utc:terms[0].data_time_utc},frost.labels,new Date(terms[0].reference_time_utc)).status,'restriction');
  assert.equal(risk.withThermal(missing,{category:1,independent:1,data_time_utc:terms[0].data_time_utc},frost.labels,new Date(terms[0].reference_time_utc)).status,'insufficient');

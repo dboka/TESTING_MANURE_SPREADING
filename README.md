@@ -1,12 +1,24 @@
+# Saglabāta KIRI arhīva versija
+
+Automātiskā datu iegūšana un publicēšana ir izslēgta. Kartes vērtējuma laiks ir fiksēts saglabāšanas brīdī.
+
+Operatīvā vietne: https://dboka.github.io/Izstrade_kutsmesli/
+
+---
+
 # KIRI publiskā karte
 
-GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Kāpēc? → Mitrums** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā. Četras operatīvās pārbaudes dienā un to arhīvs ir aprakstīti [darbības dokumentācijā](docs/OPERATIONS.md).
+GitHub Pages karte rāda KIRI 1 × 1 km režģi, sniega prognozi, augsnes sasalumu un izkliedes riska skatu. **Sasalums / Sniegs → Izpētes un papildu slāņi → Mitruma datu slāņi** sadaļā ir ECMWF IFS 0–7 cm mitruma prognoze, H SAF H28 novērojumi un LVĢMC nokrišņu prognoze. Šie mitruma dati vēl netiek izmantoti kopējā izkliedes riska aprēķinā. Četras operatīvās pārbaudes dienā un to arhīvs ir aprakstīti [darbības dokumentācijā](docs/OPERATIONS.md).
+
+## Saskarne un īsā pamācība
+
+Ievads katrā lapas atvēršanā un pārlādē apkopo izkliedes ierobežojumus un piedāvā īsu pamācību. Sniegam un sasalumam ir atsevišķas pogas; mitruma skats ir bloķēts izstrādes stadijā; datu avotu aktualitāte pieejama katrā skatā. Satelītu mitruma slāņi ir saglabāti izpētei. Mitruma skata nokrišņu realizācija ir saglabāta, bet aktivizācija pagaidām ir bloķēta. Agrāko operatīvo arhīvu vērtējumi saglabāti sākotnējā versijā. [Saskarne, tvērums un pārbaudes](docs/INTERFACE.md).
 
 ## V4 sasaluma modelis un riska laika slīdnis
 
-Kartē ieviests V4 ar **atkušanas koeficientu 3** un **sasaluma indeksa griestiem 436 °C·h**. Apakšējais **Riska laiks** slīdnis rāda kopējo izkliedes risku no **2026. gada 1. novembra**, četrus termiņus dienā (00:35, 06:35, 12:35 un 18:35 Latvijas laikā). Pēdējā pozīcija un poga **Aktuāli** atgriež jaunāko karti. Novērojumu integrācija un iesildīšana sākas 1. augustā.
+Kartē ieviests V4 ar **atkušanas koeficientu 3** un **sasaluma indeksa griestiem 436 °C·h**. Apakšējais **Riska laiks** slīdnis rāda kopējo izkliedes risku no **2026. gada 1. novembra**, četrus stāvokļus dienā (00:00, 06:00, 12:00 un 18:00 Latvijas laikā). Pēdējā pozīcija un poga **Aktuāli** atgriež jaunāko karti. Novērojumu integrācija un iesildīšana sākas 1. augustā.
 
-Vēstures kartē sasalums ir V4 pārrēķins no novērojumiem līdz izvēlētajam termiņam. Sniegam pievieno jaunāko saglabāto prognozi, kura bija pieejama līdz šim laikam, satur izvēlēto stundu un nav novecojusi. Ja sniega prognozes nav, sasaluma ierobežojums joprojām iekrāso šūnu sarkanu; bez zināma ierobežojuma vai brīdinājuma kopējais risks ir pelēks. Trūkstoša prognoze netiek uzskatīta par 0 cm. **Kāpēc? → Sasalums** rāda tā paša V4 termiņa kategoriju un šūnas aprēķinus.
+Vēstures kartē sasalums ir V4 pārrēķins no novērojumiem līdz izvēlētajam termiņam. Sniegam pievieno jaunāko saglabāto prognozi, kura bija pieejama līdz šim laikam, satur izvēlēto stundu un nav novecojusi. Ja sniega prognozes nav, sasaluma ierobežojums joprojām iekrāso šūnu sarkanu; bez zināma ierobežojuma vai brīdinājuma kopējais risks ir pelēks. Trūkstoša prognoze netiek uzskatīta par 0 cm. **Sasalums** rāda tā paša V4 termiņa kategoriju un šūnas aprēķinus.
 
 2026. gada 22. decembra ieviešanā pārrēķināti **207 sešu stundu termiņi** visām **64 579 šūnām**, līdz 22.12. plkst. 12:35. Agrākie dienas termiņi un izvēlnes sasaistes arī pārrēķinātas V4; operatīvo avotu nemaināmie arhīvi saglabāti. Turpmāk autorizētās darbstacijas `publish_thermal_local.py` turpina ar V4 konfigurāciju un kontrolpunktu. GitHub saņem atvasinātus rezultātus; tam nav vajadzīgs novērojumu datubāzes pieslēgums.
 
@@ -14,7 +26,7 @@ Vēstures kartē sasalums ir V4 pārrēķins no novērojumiem līdz izvēlētaja
 
 ## Copernicus SSM klimatoloģija
 
-**Kāpēc? → Mitrums** noklusējumā rāda vienu Copernicus SSM v1 novērojumu pārklājumu — jaunāko dienu ar derīgiem mērījumiem Latvijā. Izvēlnē var pārslēgt dienas produktus **no 2026. gada 3. decembra**; nav dažādu dienu salikuma, un šūna bez izvēlētās dienas mērījuma paliek tukša. Klikšķis uz grida salīdzina tieši izvēlēto novērojumu ar **2016–2025** P10–P90/P25–P75 joslām un sezonālo mediānu, izceļot izvēlēto datumu grafikā. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.
+**Sasalums / Sniegs → Izpētes un papildu slāņi → Mitruma datu slāņi** noklusējumā rāda vienu Copernicus SSM v1 novērojumu pārklājumu — jaunāko dienu ar derīgiem mērījumiem Latvijā. Izvēlnē var pārslēgt dienas produktus **no 2026. gada 3. decembra**; nav dažādu dienu salikuma, un šūna bez izvēlētās dienas mērījuma paliek tukša. Klikšķis uz grida salīdzina tieši izvēlēto novērojumu ar **2016–2025** P10–P90/P25–P75 joslām un sezonālo mediānu, izceļot izvēlēto datumu grafikā. Atsauce ir fiksēti desmit gadi; ±15 dienu logs un vismaz 20 paraugi no 5 gadiem. Dienas produkts nenorāda precīzu pārlidojuma laiku.
 
 Ārējais arhīvs glabā tikai Latvijas režģī paraugotas sākotnējās vērtības un avotu kontrolsummas. Vietne ielādē saspiestas klimatoloģijas un mēnešu rindas tikai izvēlētajai pašvaldībai. `scripts/ssm_archive.py` nodrošina atsākamu pilno iegūšanu, `scripts/update_ssm.py` papildina nesenos novērojumus esošajā operatīvajā darbplūsmā ar `CDSE_USER` un `CDSE_PASSWORD` Actions noslēpumiem. Pilns apraksts un binārie formāti: [SSM metodoloģija](SSM_METHODOLOGY.md).
 

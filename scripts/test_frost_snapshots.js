@@ -5,7 +5,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { entries, mapData, create } = require('../src/risk-timeline.js');
+const { entries, mapData, clockProduct, create } = require('../src/risk-timeline.js');
 const frost = require('../src/frost.js');
 const risk = require('../src/risk.js');
 const root = path.resolve(__dirname, '..');
@@ -13,7 +13,7 @@ const read = p => JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
 const history = read('data/thermal/history/index.json');
 const terms = entries(history);
 assert.equal(history.model_version,4);
-assert.equal(terms[0].reference_time_utc,'2026-10-31T22:35:00Z');
+assert.equal(terms[0].reference_time_utc,'2026-10-31T22:00:00Z');
 assert(terms.length>=207);
 const config = read('data/thermal/config.json');
 assert.equal(config.thaw_rate,3);
@@ -25,7 +25,7 @@ for(let i=1;i<terms.length;i++) {
 }
 for(const entry of terms) {
  const prefix='data/thermal/history/'+entry.path;
- const meta=read(prefix+'/latest.json');
+ const meta=clockProduct(entry,read(prefix+'/latest.json'));
  assert.equal(meta.version,4);
  assert.equal(meta.reference_time_utc,entry.reference_time_utc);
  assert(Date.parse(meta.data_time_utc)<=Date.parse(meta.reference_time_utc));
@@ -46,6 +46,7 @@ global.document={hidden:false,getElementById:element};
 global.setInterval=()=>0;
 global.fetch=async url=> {
  const relative=url.split('?')[0];
+ if(relative.startsWith('data/local/'))return new Response('',{status:404});
  if(relative.includes(terms[0].path)) await new Promise(resolve=>setTimeout(resolve,20));
  try{return new Response(fs.readFileSync(path.join(root,relative)));}catch{return new Response('',{status:404});}
 };
@@ -78,7 +79,7 @@ global.fetch=async url=> {
  vm.runInContext(source.slice(start,source.indexOf('\nsetInterval(',start)),sandbox);
  // Fixed historical fixtures must remain testable during future forecast outages.
  for(const entry of [terms[0],terms[206]]) {
-  const meta=read('data/thermal/history/'+entry.path+'/latest.json');
+  const meta=clockProduct(entry,read('data/thermal/history/'+entry.path+'/latest.json'));
   await callbacks.openSnapshot(entry,meta,()=>true);
   const data=opened.at(-1);
   assert(data.entry.riskTimeline);

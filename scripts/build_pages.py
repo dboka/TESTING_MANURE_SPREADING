@@ -10,10 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "_site"
 FILES = (
+    "assets/lvgmc-logo.jpg",
     "index.html",
     "forecast-history.html",
     "FROST_METHODOLOGY.md",
     "SSM_METHODOLOGY.md",
+    "reports/Sasaluma_modela_metodologija_V4_ar_atsaucem.docx",
     "data/thermal/config.json",
     "data/thermal/latest.json",
     "data/thermal/metrics.bin.gz",

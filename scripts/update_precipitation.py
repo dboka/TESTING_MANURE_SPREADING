@@ -77,6 +77,16 @@ def totals(hours, values, start):
     return np.column_stack(results)
 
 
+def hourly_forecast(hours, values):
+    """Retain real contiguous hourly samples; never invent hours in the 3 h tail."""
+    gaps = np.diff(nanosecond_times(hours)) / 3_600_000_000_000
+    discontinuities = np.flatnonzero(gaps != 1)
+    count = int(discontinuities[0] + 1) if len(discontinuities) else len(hours)
+    if count < 12:
+        raise ValueError("Too few consecutive hourly precipitation samples")
+    return hours[:count], np.rint(values[:, :count] * 10).astype(np.int32)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path)
@@ -87,7 +97,8 @@ def main():
         source = args.input
         last_modified = None
     else:
-        headers = {"If-Modified-Since": previous["source_last_modified"]} if previous.get("source_last_modified") else {}
+        has_hourly = bool(previous.get("hours") and previous.get("hourly_points"))
+        headers = {"If-Modified-Since": previous["source_last_modified"]} if previous.get("source_last_modified") and has_hourly else {}
         response = requests.get(SOURCE_URL, headers=headers, timeout=90)
         if response.status_code == 304:
             print("Precipitation source unchanged")
@@ -101,7 +112,7 @@ def main():
         source.write_bytes(response.content)
     try:
         sha = hashlib.sha256(source.read_bytes()).hexdigest()
-        if sha == previous.get("source_sha256"):
+        if sha == previous.get("source_sha256") and previous.get("hours") and previous.get("hourly_points"):
             print("Precipitation source hash unchanged")
             return
         coords, hours, values = load_forecast(source)
@@ -112,6 +123,7 @@ def main():
         if start < hours[0] or start + pd.Timedelta(hours=max(PERIODS)) > hours[-1]:
             raise ValueError("Forecast does not cover the next 120 complete hours")
         amounts = totals(hours, values, start)
+        hourly_hours, hourly_values = hourly_forecast(hours, values)
         layout_hash = hashlib.sha256(coords.tobytes()).hexdigest()[:16]
         layout = ROOT / "data" / "snow" / "layouts" / layout_hash
         if not (layout / "cell_geometry.json").exists():
@@ -137,6 +149,9 @@ def main():
             "geometry_path": f"data/snow/layouts/{layout_hash}/cell_geometry.json",
             "point_count": len(coords),
             "points": amounts.tolist(),
+            "hours": [iso(hour.to_pydatetime()) for hour in hourly_hours],
+            "hourly_points": hourly_values.tolist(),
+            "hourly_value_description": "Precipitation amount for the hour ending at the valid time, in 0.1 mm",
             "method": "Hourly amount multiplied by interval overlap; three-hour samples are estimates",
             "three_hour_estimate_from_utc": iso(hours[np.flatnonzero(np.diff(nanosecond_times(hours)) / 3_600_000_000_000 == 3)[0] + 1].to_pydatetime()),
         }

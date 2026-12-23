@@ -85,6 +85,7 @@ def dispatch_publication():
 
 
 def main():
+    raise RuntimeError("Archived repository: operational publication is disabled; use Izstrade_kutsmesli")
     if git("remote", "get-url", "origin").decode().strip() != REMOTE:
         raise RuntimeError("Unexpected Git publication destination")
     now = datetime.now(timezone.utc)

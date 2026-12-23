@@ -73,6 +73,47 @@ class OperationalTest(unittest.TestCase):
         bins, _, _ = op.risk_bins(products, now)
         self.assertEqual(list(bins), [4, 4, 1])
 
+    def test_snow_and_frost_can_be_clear_without_moisture(self):
+        now = datetime(2026, 12, 16, 7, 0, tzinfo=timezone.utc)
+        products = {
+            "snow": {"hours": ["2026-12-16T07:00:00Z"],
+                     "source_updated_at_utc": "2026-12-16T06:00:00Z", "points": [[0, 0, [0]]]},
+            "frost": {"cell_ids": [1], "values_milli": [1000],
+                      "data_time_utc": "2026-12-16T06:00:00Z", "stale_after_hours": 72},
+            "config": {"warning_threshold_cm": 2, "stale_after_hours": 24},
+            "geometry": {"cells": [[1, 0]]},
+        }
+        bins, _, counts = op.risk_bins(products, now)
+        self.assertEqual(list(bins), [3])
+        self.assertEqual(counts["clear"], 1)
+        products["snow"]["points"][0][2] = [-1]
+        bins, _, _ = op.risk_bins(products, now)
+        self.assertEqual(list(bins), [4])
+        products["snow"]["points"][0][2] = [0]
+        products["frost"]["cell_ids"] = []
+        bins, _, _ = op.risk_bins(products, now)
+        self.assertEqual(list(bins), [4], "Missing soil cell must not be interpreted as clear")
+
+    def test_thermal_categories_with_moisture_excluded(self):
+        import base64
+        now = datetime(2026, 12, 16, 7, 0, tzinfo=timezone.utc)
+        products = {
+            "snow": {"hours": ["2026-12-16T07:00:00Z"],
+                     "source_updated_at_utc": "2026-12-16T06:00:00Z", "points": [[0, 0, [0]]]},
+            "frost": {"cell_ids": [], "values_milli": [],
+                      "data_time_utc": "2026-12-16T06:00:00Z", "stale_after_hours": 72},
+            "thermal": {"data_time_utc": "2026-12-16T06:00:00Z", "stale_after_hours": 9,
+                        "classes": base64.b64encode(bytes([1, 2, 3, 4, 5, 6] * 2)).decode()},
+            "config": {"warning_threshold_cm": 2, "stale_after_hours": 24},
+            "geometry": {"cells": [[i, 0] for i in range(6)]},
+        }
+        bins, _, counts = op.risk_bins(products, now)
+        self.assertEqual(list(bins), [3, 2, 1, 2, 4, 4])
+        self.assertEqual(counts, {"clear": 1, "warning": 2, "restriction": 1, "insufficient": 2})
+        products["thermal"]["data_time_utc"] = "2026-12-15T00:00:00Z"
+        bins, _, _ = op.risk_bins(products, now)
+        self.assertEqual(list(bins), [4] * 6)
+
     def test_object_deduplication_and_gzip_integrity(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(op, "OPERATIONAL", Path(folder)):
             first = op.store_object("snow", b'{"valid":true}')
@@ -106,6 +147,8 @@ class OperationalTest(unittest.TestCase):
                  patch.object(op, "risk_bins", return_value=(b"\x04", "2026-12-16T04:00:00Z", {"insufficient": 1})):
                 first, created = op.capture(slot, now, products, {}, {})
                 self.assertTrue(created)
+                self.assertEqual(first["risk_method_version"], 2)
+                self.assertIn("moisture excluded", first["risk_method"])
                 second, created = op.capture(slot, now, products, {}, {})
                 self.assertFalse(created)
                 self.assertEqual(first, second)

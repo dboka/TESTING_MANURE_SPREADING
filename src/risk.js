@@ -9,17 +9,21 @@
   };
   const bins = { restriction: 1, warning: 2, clear: 3, insufficient: 4 };
 
+  function combinedStatus(snow, frost, moisture = "excluded") {
+    return snow === "restriction" || frost === "restriction" || moisture === "restriction" ? "restriction"
+      : snow === "warning" || frost === "warning" || moisture === "warning" ? "warning"
+        : snow === "unavailable" || snow === "unassessed" || frost === "unavailable" || frost === "unassessed" || moisture === "unavailable" || moisture === "unassessed" ? "insufficient" : "clear";
+  }
+
   function combine(cellId, hour, models, reasons) {
-    const statuses = Object.values(models).map((model) => model.status);
-    const status = statuses.includes("restriction") ? "restriction"
-      : statuses.includes("warning") ? "warning"
-        : statuses.includes("unavailable") || statuses.includes("unassessed") ? "insufficient" : "clear";
+    const status = combinedStatus(models.snow?.status, models.frost?.status,
+      models.moisture?.included === false ? "excluded" : models.moisture?.status);
     return { cell_id: cellId, forecast_hour_utc: hour, status, label: labels[status], bin: bins[status], reasons, models };
   }
 
   function evaluatePoint(values, forecast, config, hourIndex, cellId = null, now = new Date()) {
     const models = {
-      moisture: { status: "unassessed", label: "Vēl nav novērtēts", value: null, data_time_utc: null },
+      moisture: { status: "unassessed", included: false, label: "Ārpus riska novērtējuma", value: null, data_time_utc: null },
       snow: { status: "unavailable", label: "Nav datu", value: null, data_time_utc: null },
       frost: { status: "unassessed", label: "Vēl nav novērtēts", value: null, data_time_utc: null },
     };
@@ -56,6 +60,7 @@
           if (values[i] >= Math.round(config.warning_threshold_cm * 10)) {
             snow.status = "warning";
             snow.label = `Sniega sega gaidāma pēc ${i - hourIndex} h`;
+            snow.next_snow = { in_hours: i - hourIndex, depth_cm: values[i] / 10, time_utc: forecast.hours[i] };
             reasons.push({ model: "snow", title: "Gaidāma sniega sega", detail: `Vismaz ${decimal.format(config.warning_threshold_cm)} cm prognozēti pēc ${i - hourIndex} h.` });
             break;
           }
@@ -65,6 +70,7 @@
             if (values[i] > 0) {
               snow.status = "warning";
               snow.label = `Iespējama plāna sega pēc ${i - hourIndex} h`;
+              snow.next_snow = { in_hours: i - hourIndex, depth_cm: values[i] / 10, time_utc: forecast.hours[i] };
               reasons.push({ model: "snow", title: "Iespējama plāna sniega sega", detail: `Plāna sniega sega prognozēta pēc ${i - hourIndex} h. Pārbaudi lauku.` });
               break;
             }
@@ -119,6 +125,9 @@
     const frost = { status: state === 3 ? "restriction" : state === 2 || state === 4 ? "warning"
       : state === 1 ? "clear" : "unavailable",
       label: isFuture ? "Nākotnes stundai prognozes nav" : labels[observation.category],
+      category: observation.category, independent: state,
+      carried_forward: !isFuture && !!observation.carried_forward,
+      data_state: observation.data_state, age_hours: observation.age_hours,
       value: null, data_time_utc: isFuture ? null : observation.data_time_utc };
     if (frost.status === "restriction" || frost.status === "warning") {
       reasons.unshift({ model: "frost", title: "Augsnes termiskais stāvoklis",
@@ -136,7 +145,7 @@
     return 4;
   }
 
-  const api = { evaluatePoint, withFrost, withThermal, frostColorBin, combine, labels, bins };
+  const api = { evaluatePoint, withFrost, withThermal, frostColorBin, combine, combinedStatus, labels, bins };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.KiriRisk = api;
 })();

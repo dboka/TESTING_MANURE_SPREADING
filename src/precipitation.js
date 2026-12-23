@@ -1,163 +1,153 @@
 (function () {
-  const stamp = (value) => new Date(value).toLocaleString("lv-LV", {
-    timeZone: "Europe/Riga", day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  const hourMs = 3600000;
+  const stamp = new Intl.DateTimeFormat("lv-LV", { timeZone: "Europe/Riga",
+    day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const number = new Intl.NumberFormat("lv-LV", { maximumFractionDigits: 1 });
-  const colors = ["#bfdff1", "#67b2d9", "#3177bd", "#1e4188"];
+  const colors = ["#fff", "#bfdff1", "#67b2d9", "#3177bd", "#1e4188"];
+  const toHour = value => new Date(Math.floor(Date.parse(value) / hourMs) * hourMs).toISOString().replace(".000Z", "Z");
+
+  function colorBin(value) {
+    return !Number.isInteger(value) || value <= 0 ? 0 : value < 5 ? 1 : value < 20 ? 2 : value < 50 ? 3 : 4;
+  }
+  function valid(data, grid) {
+    if (data.parameter !== "tp" || data.unit !== "0.1 mm" ||
+        data.point_layout_hash !== grid.point_layout_hash || !grid.cells?.length ||
+        !grid.cells.every(row => row[1] >= 0 && row[1] < data.point_count)) {
+      throw new Error("Nokrišņu prognozes dati neatbilst režģim");
+    }
+    if (!data.hours || !data.hourly_points) return false;
+    if (!data.hours.length || data.hourly_points.length !== data.point_count ||
+        data.hours.some((hour, i) => !Number.isFinite(Date.parse(hour)) || (i > 0 && Date.parse(hour) - Date.parse(data.hours[i - 1]) !== hourMs)) ||
+        !data.hourly_points.every(row => row.length === data.hours.length && row.every(value => Number.isInteger(value) && value >= 0))) {
+      throw new Error("Nederīga nokrišņu stundu prognoze");
+    }
+    return true;
+  }
 
   function create(map, createLayer) {
-    const toggle = document.querySelector("#precipitationToggle");
-    const period = document.querySelector("#precipitationPeriod");
-    const meta = document.querySelector("#precipitationMeta");
-    const warning = document.querySelector("#precipitationWarning");
-    const legend = document.querySelector("#precipitationLegend");
-    const cell = document.querySelector("#precipitationCell");
+    const get = id => document.getElementById(`precipitation${id}`);
+    const toggle = get("Toggle"), slider = get("TimeSlider"), time = get("TimeLabel");
+    const extent = get("TimeExtent"), meta = get("Meta"), warning = get("Warning");
+    const legend = get("Legend"), cell = get("Cell");
     const pane = map.createPane("precipitationPane");
     pane.style.zIndex = 395;
     pane.style.pointerEvents = "none";
-    let active = false, forecast, geometry, lookup, layer, selectedId, loadedAt = 0, lastStatus = {};
-    let pending, archived = false, archivedAt = null;
+    let active = false, forecast, geometry, lookup, layer, selectedId, loadedAt = 0;
+    let reference = toHour(new Date().toISOString()), historical = false, selectedIndex = -1;
+    let serial = 0, pending, operationalBundle = false, sourcesPromise;
 
-    function valid(data, grid) {
-      if (data.parameter !== "tp" || data.unit !== "0.1 mm" ||
-          JSON.stringify(data.periods_hours) !== "[24,48,72,120]" ||
-          data.points.length !== data.point_count ||
-          data.point_layout_hash !== grid.point_layout_hash ||
-          !grid.cells?.length || !grid.cells.every((row) => row[1] >= 0 && row[1] < data.point_count) ||
-          !data.points.every((row) => row.length === 4 &&
-            row.every((value) => Number.isInteger(value) && value >= 0))) {
-        throw new Error("Nokrišņu prognozes dati neatbilst režģim");
+    function removeLayer() { if (layer && map.hasLayer(layer)) map.removeLayer(layer); }
+    function unavailable(message) {
+      removeLayer(); selectedIndex = -1; slider.disabled = true;
+      time.textContent = "Nav stundu prognozes šim laikam"; extent.textContent = "";
+      meta.textContent = ""; legend.replaceChildren();
+      warning.textContent = message; warning.hidden = !message; renderCell();
+    }
+    async function read(path, compressed = false) {
+      const response = await fetch(path, { cache: "no-cache" });
+      if (!response.ok) throw new Error("Prognoze nav pieejama");
+      return compressed ? new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json() : response.json();
+    }
+    async function historicalForecast(at) {
+      if (!sourcesPromise) sourcesPromise = read("data/forecast_history/index.json").catch(error => { sourcesPromise = undefined; throw error; });
+      const sources = (await sourcesPromise).snapshots.filter(item => item.forecasts.precipitation && Date.parse(item.captured_at_utc) <= Date.parse(at))
+        .sort((a, b) => Date.parse(b.captured_at_utc) - Date.parse(a.captured_at_utc));
+      for (const source of sources) {
+        if (Date.parse(at) - Date.parse(source.forecasts.precipitation.issue_utc) > 12 * hourMs) continue;
+        const data = await read(`data/forecast_history/${source.forecasts.precipitation.path}`, true);
+        if (data.hours?.includes(at) && Date.parse(data.issued_at_utc) <= Date.parse(at)) return data;
       }
+      throw new Error("Šim arhīva laikam stundu nokrišņu prognoze nav saglabāta.");
     }
     async function refresh() {
-      if (archived) return;
-      if (pending) return pending;
-      pending = (async () => {
+      if (operationalBundle) { configure(); return; }
+      const key = `${historical}:${reference}`;
+      if (pending?.key === key) return pending.promise;
+      const request = serial;
+      time.textContent = "Ielādē nokrišņu prognozi…";
+      const promise = (async () => {
         try {
-          const response = await fetch("data/precipitation/forecast.json", { cache: "no-store" });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const next = await response.json();
-          let nextGrid = geometry;
-          if (!nextGrid || nextGrid.point_layout_hash !== next.point_layout_hash) {
-            const gridResponse = await fetch(next.geometry_path);
-            if (!gridResponse.ok) throw new Error(`Režģis: HTTP ${gridResponse.status}`);
-            nextGrid = await gridResponse.json();
-          }
-          valid(next, nextGrid);
-          const statusResponse = await fetch("data/precipitation/status.json", { cache: "no-store" });
-          const status = statusResponse.ok ? await statusResponse.json() : {};
-          forecast = next;
-          geometry = nextGrid;
-          lookup = new Map(geometry.cells.map((row) => [String(row[0]), row[1]]));
-          loadedAt = Date.now();
-          lastStatus = status;
-          render();
-        } catch (error) {
-          warning.textContent = forecast
-            ? `Atjaunošana neizdevās; rāda pēdējo derīgo prognozi. ${error.message}`
-            : `Nokrišņu prognozi neizdevās ielādēt: ${error.message}`;
-          warning.hidden = false;
-          toggle.disabled = !forecast;
-          if (forecast) renderCell();
-        } finally { pending = undefined; }
+          const next = historical ? await historicalForecast(reference) : await read("data/precipitation/forecast.json");
+          const grid = geometry?.point_layout_hash === next.point_layout_hash ? geometry : await read(next.geometry_path);
+          if (request !== serial) return;
+          forecast = next; geometry = grid;
+          lookup = new Map(grid.cells.map(row => [String(row[0]), row[1]])); loadedAt = Date.now();
+          if (!valid(next, grid)) throw new Error("Šajā datu versijā saglabātas tikai periodu summas; stundu prognozes nav.");
+          configure();
+        } catch (error) { if (request === serial) unavailable(error.message); }
+        finally { if (pending?.key === key) pending = undefined; }
       })();
-      return pending;
+      pending = { key, promise }; return promise;
+    }
+    function configure() {
+      if (!forecast || !geometry || !valid(forecast, geometry)) {
+        unavailable("Šim arhīvam stundu nokrišņu prognoze nav saglabāta."); return;
+      }
+      const first = forecast.hours.indexOf(reference);
+      if (first < 0) { unavailable("Izvēlētā stunda ir ārpus pieejamās nokrišņu prognozes."); return; }
+      const last = historical ? first : Math.min(forecast.hours.length - 1, first + 59);
+      if (selectedIndex < first || selectedIndex > last) selectedIndex = first;
+      slider.min = String(first); slider.max = String(last); slider.value = String(selectedIndex); slider.disabled = first === last;
+      extent.textContent = `${stamp.format(new Date(forecast.hours[first]))} — ${stamp.format(new Date(forecast.hours[last]))}`;
+      meta.textContent = `LVĢMC · izdošana ${stamp.format(new Date(forecast.issued_at_utc))}`;
+      const age = ((historical ? Date.parse(reference) : Date.now()) - Date.parse(forecast.issued_at_utc)) / hourMs;
+      warning.textContent = age > 12 ? "Prognozes avots ir novecojis." : ""; warning.hidden = !warning.textContent; render();
     }
     function render() {
-      if (!forecast || !geometry) return;
-      const index = forecast.periods_hours.indexOf(Number(period.value));
-      if (index < 0) return;
-      const bins = new Uint8Array(geometry.cells.length);
-      for (let i = 0; i < bins.length; i++) {
-        const value = forecast.points[geometry.cells[i][1]][index];
-        bins[i] = value <= 0 ? 0 : value < 50 ? 1 : value < 150 ? 2 : value < 300 ? 3 : 4;
+      if (!forecast?.hours?.[selectedIndex] || !geometry) return;
+      const at = forecast.hours[selectedIndex];
+      time.textContent = stamp.format(new Date(at)).replace(/:(\d{2})$/, ".$1"); slider.setAttribute("aria-valuetext", time.textContent);
+      const bins = Uint8Array.from(geometry.cells, row => colorBin(forecast.hourly_points[row[1]][selectedIndex]));
+      if (layer?.cells === geometry.cells && layer.options.cellBins?.length === bins.length) {
+        layer.options.cellBins = bins; if (layer.fallback) layer.fallback.options.cellBins = bins; layer.setHour(selectedIndex);
+      } else {
+        removeLayer(); const Layer = createLayer(geometry.cells, [], selectedIndex, { mode: "precipitation", pane: "precipitationPane", cellBins: bins }); layer = new Layer();
       }
-      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-      const Layer = createLayer(geometry.cells, [], 0,
-        { mode: "precipitation", pane: "precipitationPane", cellBins: bins });
-      layer = new Layer();
-      if (active && toggle.checked) layer.addTo(map);
-      const end = new Date(Date.parse(forecast.start_utc) + Number(period.value) * 3600000).toISOString();
-      meta.textContent = `Periods ${stamp(forecast.start_utc)}–${stamp(end)} · Izdošana (datnes laiks) ${stamp(forecast.issued_at_utc)} · Atjaunināts ${stamp(forecast.updated_at_utc)}`;
-      const evaluated = archivedAt ? Date.parse(archivedAt) : Date.now();
-      const age = (evaluated - Date.parse(forecast.issued_at_utc)) / 3600000;
-      const stale = age > 12 || evaluated > Date.parse(forecast.start_utc) + 3600000;
-      warning.textContent = lastStatus.ok === false
-        ? `Pēdējā atjaunošana neizdevās (${stamp(lastStatus.attempted_at_utc)}); rāda pēdējo derīgo prognozi. ${lastStatus.message || ""}`
-        : stale ? `Prognoze novecojusi (${number.format(Math.max(0, age))} h kopš izdošanas); periods sākas pagātnē.` : "";
-      warning.hidden = !warning.textContent;
-      legend.replaceChildren(...["0,1–4,9 mm", "5–14,9 mm", "15–29,9 mm", "≥30 mm"].map((label, i) => {
-        const item = document.createElement("span");
-        const swatch = document.createElement("i");
-        swatch.style.background = colors[i];
-        item.append(swatch, document.createTextNode(label));
-        return item;
-      }));
-      renderCell();
+      if (active && toggle.checked && !map.hasLayer(layer)) layer.addTo(map);
+      legend.replaceChildren(...["0 mm", "0,1–0,4", "0,5–1,9", "2–4,9", "≥5 mm"].map((label, index) => {
+        const item = document.createElement("span"), swatch = document.createElement("i"); swatch.style.background = colors[index];
+        if (!index) swatch.style.border = "1px solid #ccd7ca";
+        item.append(swatch, document.createTextNode(label)); return item;
+      })); renderCell();
     }
     function renderCell() {
-      cell.hidden = !active || !toggle.checked || !selectedId;
+      cell.hidden = !active || !selectedId;
       if (cell.hidden) return;
       const point = lookup?.get(String(selectedId));
-      const value = point === undefined ? undefined : forecast.points[point][forecast.periods_hours.indexOf(Number(period.value))];
-      cell.textContent = value === undefined ? "Šai šūnai nokrišņu prognoze nav pieejama."
-        : `Nokrišņi šūnā ${selectedId}: ${number.format(value / 10)} mm nākamajās ${period.value} h no norādītā perioda sākuma.`;
+      const value = selectedIndex < 0 || point === undefined ? undefined : forecast?.hourly_points?.[point]?.[selectedIndex];
+      cell.textContent = value === undefined ? "Šai stundai nokrišņu prognoze nav pieejama."
+        : `${stamp.format(new Date(forecast.hours[selectedIndex]))} · nokrišņi ${number.format(value / 10)} mm stundā.`;
     }
-    toggle.addEventListener("change", () => {
-      if (toggle.checked) {
-        const ifs = document.querySelector("#ifsToggle");
-        if (ifs.checked) {
-          ifs.checked = false;
-          ifs.dispatchEvent(new Event("change"));
-        }
-        const hsaf = document.querySelector("#moistureToggle");
-        if (hsaf.checked) {
-          hsaf.checked = false;
-          hsaf.dispatchEvent(new Event("change"));
-        }
-      }
-      if (toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60_000)) refresh();
-      if (layer) {
-        if (active && toggle.checked) layer.addTo(map);
-        else if (map.hasLayer(layer)) map.removeLayer(layer);
-      }
-      renderCell();
-    });
-    period.addEventListener("change", () => render());
-    setInterval(() => {
-      if (active && toggle.checked) {
-        if (Date.now() - loadedAt > 10 * 60_000) refresh();
-      }
-    }, 60_000);
+    slider.addEventListener("input", () => { selectedIndex = Number(slider.value); render(); });
+    toggle.addEventListener("change", () => { if (!toggle.checked) removeLayer(); else if (active) configure(); });
     return {
       async setArchive(bundle) {
-        archived = !!bundle;
-        archivedAt = bundle?.capturedAt || null;
+        ++serial; operationalBundle = !!bundle; forecast = undefined; selectedIndex = -1; removeLayer();
         if (bundle) {
-          valid(bundle.forecast, bundle.geometry);
-          forecast = bundle.forecast;
-          geometry = bundle.geometry;
-          lookup = new Map(geometry.cells.map((row) => [String(row[0]), row[1]]));
-          lastStatus = { ok: true };
-          loadedAt = Date.now();
-          render();
-        } else {
-          forecast = undefined;
-          await refresh();
+          historical = true; reference = toHour(bundle.capturedAt); forecast = bundle.forecast; geometry = bundle.geometry;
+          lookup = new Map(geometry.cells.map(row => [String(row[0]), row[1]])); if (active) configure();
         }
       },
+      setReference(at, archived) {
+        const next = toHour(at);
+        if (reference === next && historical === archived) return;
+        reference = next; historical = archived; selectedIndex = -1;
+        if (!operationalBundle) { ++serial; forecast = undefined; removeLayer(); }
+        if (active) refresh();
+      },
       activate(value) {
-        active = value;
-        if (active && toggle.checked && (!forecast || Date.now() - loadedAt > 10 * 60_000)) refresh();
-        if (layer) {
-          if (active && toggle.checked) layer.addTo(map);
-          else if (map.hasLayer(layer)) map.removeLayer(layer);
-        }
-        renderCell();
+        const changed = active !== value; active = value;
+        if (!active) removeLayer();
+        else {
+          toggle.checked = true;
+          if (!forecast || Date.now() - loadedAt > 10 * 60000) refresh();
+          else if (changed) configure(); else if (layer && !map.hasLayer(layer)) layer.addTo(map);
+        } renderCell();
       },
       selectCell(id) { selectedId = id; renderCell(); },
     };
   }
-  window.KiriPrecipitation = { create };
+  const api = { create, valid, colorBin, toHour };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (typeof window !== "undefined") window.KiriPrecipitation = api;
 })();

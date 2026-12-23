@@ -14,6 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXACT = {
+    "scripts/test_risk_continuity.js",
+    "assets/lvgmc-logo.jpg",
+    "reports/Sasaluma_modela_metodologija_V4_ar_atsaucem.docx", "scripts/test_risk_summary.js",
     "scripts/ssm_archive.py", "scripts/update_ssm.py", "scripts/test_ssm.py", "scripts/package_ssm.py", "SSM_METHODOLOGY.md",
     ".gitignore", ".github/workflows/operations.yml", "README.md", "docs/OPERATIONS.md", "index.html", "forecast-history.html",
     "requirements-public.txt", "data/municipalities.geojson",
@@ -31,6 +34,9 @@ EXACT = {
     "scripts/operational.py", "scripts/slot_gate.py", "scripts/update_frost.py", "scripts/build_risk_history.py",
     "scripts/test_operational.py",
     "scripts/test_risk_parity.js",
+    "scripts/test_risk_scope.js", "scripts/benchmark_risk.js", "scripts/test_interface.py", "docs/INTERFACE.md",
+    "scripts/test_hourly_views.js", "scripts/test_local_clock.py", "scripts/update_local_hourly.py",
+    "scripts/run_local_hourly.ps1", "scripts/install_local_hourly.ps1",
     "scripts/test_thermal_history.js",
     "scripts/test_frost_snapshots.js",
     "FROST_METHODOLOGY.md", "scripts/frost_model.py", "scripts/update_thermal.py",

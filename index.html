@@ -3,78 +3,73 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f5f7f5" />
-    <title>Kūtsmēslu izkliedes karte</title>
+    <meta name="theme-color" content="#f8f9f6" />
+    <title>Kūtsmēslu izkliedes risks · KIRI</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="src/styles.css?v=v4-risk-1" />
+    <link rel="stylesheet" href="src/styles.css?v=ux-cell-20261223" />
+    <link rel="stylesheet" href="src/interface.css?v=ux-continuity-20261223" />
     <script defer src="vendor/leaflet/leaflet.js"></script>
     <script defer src="src/snow.js"></script>
-    <script defer src="src/risk.js?v=thermal-1"></script>
+    <script defer src="src/site-config.js?v=migration-20261223"></script>
+    <script defer src="src/risk-summary.js?v=ux-continuity-20261223"></script>
+    <script defer src="src/risk.js?v=ux-continuity-20261223"></script>
     <script defer src="src/snow-map.js?v=thermal-2"></script>
     <script defer src="src/snow-map-webgl.js?v=thermal-1"></script>
     <script defer src="src/ssm.js?v=ssm-passes-2"></script>
     <script defer src="src/moisture.js?v=ssm-1"></script>
     <script defer src="src/ifs.js?v=operations-1"></script>
-    <script defer src="src/precipitation.js?v=operations-1"></script>
-    <script defer src="src/frost.js?v=v4-risk-1"></script>
-    <script defer src="src/risk-timeline.js?v=v4-1"></script>
-    <script defer src="src/main.js?v=v4-risk-1"></script>
+    <script defer src="src/precipitation.js?v=ux-cell-20261223"></script>
+    <script defer src="src/frost.js?v=ux-continuity-20261223"></script>
+    <script defer src="src/risk-timeline.js?v=ux-cell-20261223"></script>
+    <script defer src="src/interface.js?v=ux-cell-20261223"></script>
+    <script defer src="src/main.js?v=ux-continuity-20261223"></script>
   </head>
   <body>
     <main class="app">
       <div id="map" aria-label="Latvijas pašvaldību un 1 × 1 km režģa karte"></div>
 
       <header class="topbar">
-        <div><span class="eyebrow">KIRI</span><h1>Izkliedes risks</h1></div>
+        <a class="brand" href="./" aria-label="KIRI sākums"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M6 24V8m0 9L22 7M6 17l16 8M14 12l12 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg></span><span><h1>Kūtsmēslu izkliedes risks</h1></span></a>
+        <nav class="layer-nav" aria-label="Kartes skats">
+          <button type="button" data-layer="risk" class="is-active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg>Riska karte</button>
+          <button type="button" data-layer="frost" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M8 4l4 4 4-4M8 20l4-4 4 4M3 11l5-1-1-5m14 8-5 1 1 5M3 13l5 1-1 5m14-8-5-1 1-5"/></svg>Sasalums</button>
+          <button type="button" data-layer="snow" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15a4 4 0 0 1-.2-8A6 6 0 0 1 17 6a4.5 4.5 0 0 1 .5 9M7 18v3m5-4v3m5-2v3"/></svg>Sniegs</button>
+          <button type="button" data-layer="precipitation" aria-pressed="false" disabled aria-disabled="true" title="Mitruma modelis ir izstrādes stadijā"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-12Z"/></svg>Mitrums</button>
+          <span class="institution-logo"><img src="assets/lvgmc-logo.jpg" alt="Latvijas Vides, ģeoloģijas un meteoroloģijas centrs" width="1500" height="600" decoding="async" /></span>
+        </nav>
         <div class="top-actions">
-          <select id="snapshotSelect" hidden aria-label="Kartes datums" disabled>
-            <option value="latest">Aktuāli</option>
-          </select>
+          <select id="snapshotSelect" hidden aria-label="Kartes datums" disabled><option value="latest">Aktuāli</option></select>
           <button id="backButton" type="button" hidden>Visa Latvija</button>
-          <button id="viewButton" type="button">Kāpēc?</button>
+          <button id="viewButton" type="button" hidden>Kāpēc?</button>
+          <button id="guideButton" class="help-button" type="button" aria-label="Atvērt pamācību un izkliedes noteikumus"><span aria-hidden="true">?</span><span>Pamācība</span></button>
         </div>
       </header>
 
-      <section id="riskTimelinePanel" class="risk-timeline" aria-label="Izkliedes riska laiks">
-        <div class="risk-timeline-heading"><label for="riskTimelineSlider">Riska laiks · <strong id="riskTimelineTime">Aktuāli</strong></label>
-          <button id="riskTimelineLatest" type="button">Aktuāli</button></div>
-        <div class="risk-timeline-navigation">
-          <button id="riskTimelinePrevious" type="button" disabled aria-label="Iepriekšējais riska termiņš">←</button>
-          <input id="riskTimelineSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Riska laika slīdnis" />
-          <button id="riskTimelineNext" type="button" disabled aria-label="Nākamais riska termiņš">→</button>
-        </div>
-        <div class="risk-timeline-extent"><span id="riskTimelineStart">01.11.2026.</span><span id="riskTimelineCount"></span><span>Aktuāli</span></div>
-        <p id="riskTimelineStatus" class="sidebar-note" role="status">Ielādē riska vēsturi…</p>
-      </section>
-
+      <aside class="control-rail" aria-label="Kartes vadība">
+      <p id="siteModeNotice" class="risk-data-notice" hidden></p>
       <section id="riskView" class="sidebar" aria-label="Riska karte">
-        <strong>Riska karte</strong>
+        <div class="section-heading"><h2>Riska karte</h2><span class="section-index">01</span></div>
         <p id="riskTimeLabel" class="sidebar-subtitle">Ielādē prognozi…</p>
+        <p id="riskDataNotice" class="risk-data-notice" role="status" hidden></p>
         <p id="riskHistoryNotice" class="sidebar-note" hidden></p>
         <div class="risk-legend" aria-label="Riska statusu krāsas">
-          <span><i class="risk-restriction"></i>Izkliedes ierobežojums</span>
-          <span><i class="risk-warning"></i>Brīdinājums</span>
-          <span><i class="risk-clear"></i>Ierobežojums nav konstatēts</span>
-          <span><i class="risk-insufficient"></i>Nepietiek datu</span>
+          <span><i class="risk-restriction" aria-hidden="true">×</i>Izkliedes ierobežojums</span>
+          <span><i class="risk-warning" aria-hidden="true">!</i>Brīdinājums</span>
+          <span><i class="risk-clear" aria-hidden="true">✓</i>Ierobežojums nav konstatēts</span>
+          <span><i class="risk-insufficient" aria-hidden="true">–</i>Nepietiek datu</span>
         </div>
-        <p class="sidebar-note">Prognoze ir brīdinājums. Lauka faktiskie apstākļi jāpārbauda pirms izkliedes.</p>
-        <details class="operations" open>
-          <summary>Datu atjaunošana</summary>
-          <p id="operationsSummary" class="sidebar-note">Ielādē atjaunošanas statusu…</p>
-          <p class="sidebar-note"><a id="operationsWorkflow" href="https://github.com/dboka/TESTING_MANURE_SPREADING/actions/workflows/operations.yml" target="_blank" rel="noopener">Skatīt GitHub darbplūsmas statusu</a></p>
-          <ul id="operationsDatasets" aria-label="Datu avotu aktualitāte"></ul>
-        </details>
+        <p class="field-note">Pirms izkliedes pārbaudiet lauku.</p>
+
       </section>
 
       <section id="whyView" class="sidebar why-view" aria-label="Pamatojums" hidden>
-        <strong>Kāpēc?</strong>
-        <p class="sidebar-subtitle">Izvēlieties modeli, lai redzētu tā datus kartē.</p>
+        <div class="section-heading"><h2 id="modelViewTitle">Modeļa dati</h2><span class="section-index">02</span></div>
+        <p id="modelViewDescription" class="sidebar-subtitle">Izvēlieties punktu kartē.</p>
         <p id="whyHistoryNotice" class="sidebar-note" hidden></p>
-        <div class="model-list" role="group" aria-label="Pamatojuma modeļi">
-          <button type="button" class="model-button" data-model="moisture"><span>Mitrums</span><small id="moistureStatus">Vēl nav novērtēts</small></button>
-          <button type="button" class="model-button" data-model="snow"><span>Sniegs</span><small id="snowStatus">Ielādē datus…</small></button>
-          <button type="button" class="model-button" data-model="frost"><span>Sasalums</span><small id="frostStatus">Vēl nav novērtēts</small></button>
+        <div class="model-list" hidden aria-hidden="true">
+          <button type="button" class="model-button" data-model="snow">Sniegs<small id="snowStatus">Ielādē datus…</small></button>
+          <button type="button" class="model-button" data-model="frost">Sasalums<small id="frostStatus">Ielādē datus…</small></button>
         </div>
         <p id="modelNotice" class="sidebar-note" hidden></p>
         <section id="moistureControls" class="snow-controls" aria-label="Augsnes mitruma dati" hidden>
@@ -100,18 +95,18 @@
             <p id="ifsWarning" class="sidebar-note" role="status" hidden></p>
             <p class="sidebar-note">0–7 cm volumetriskais mitrums, m³/m³ × 100. IFS sākotnējā izšķirtspēja ir 0,1°; attēlošana 1 km šūnās nav fiziska izšķirtspējas paaugstināšana. Slānis nav iesaistīts riska aprēķinā.</p>
           </div>
-          <div class="precipitation-controls">
-            <label><input id="precipitationToggle" type="checkbox" /> Rādīt LVĢMC nokrišņu prognozi</label>
-            <label for="precipitationPeriod">Prognozes periods</label>
-            <select id="precipitationPeriod" aria-label="Nokrišņu prognozes periods">
-              <option value="24">Nākamās 24 h</option><option value="48">Nākamās 48 h</option>
-              <option value="72">Nākamās 72 h</option><option value="120">Nākamās 120 h</option>
-            </select>
-            <p id="precipitationMeta" class="snow-time-extent">Ieslēdz slāni, lai ielādētu prognozi.</p>
-            <p id="precipitationWarning" class="sidebar-note" role="status" hidden></p>
-            <div id="precipitationLegend" class="moisture-legend" aria-label="Nokrišņu daudzuma krāsas"></div>
-            <p class="sidebar-note">Vērtības ir milimetros. Pēc stundas prognozes posma LVĢMC publicē vērtības ik pēc 3 h; garāku periodu summa ir aplēse, pieņemot nemainīgu intensitāti starp šiem laikiem. Slānis nav iesaistīts riska aprēķinā.</p>
-          </div>
+
+        </section>
+        <section id="precipitationControls" class="snow-controls" aria-label="Nokrišņu prognozes laiks" hidden>
+          <strong id="precipitationTimeLabel">Ielādē nokrišņu prognozi…</strong>
+          <input id="precipitationTimeSlider" type="range" min="0" max="0" value="0" disabled aria-label="Nokrišņu prognozes stunda" />
+          <div id="precipitationTimeExtent" class="snow-time-extent"></div>
+          <div id="precipitationLegend" class="moisture-legend" aria-label="Nokrišņu daudzums stundā"></div>
+          <p id="precipitationWarning" class="sidebar-note" role="status" hidden></p>
+          <p id="precipitationMeta" class="snow-time-extent"></p>
+          <p class="sidebar-note">Nokrišņu prognoze, mm stundā. Tā nav augsnes mitruma aplēse.</p>
+          <input id="precipitationToggle" type="checkbox" checked hidden aria-hidden="true" />
+          <select id="precipitationPeriod" hidden aria-hidden="true"><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option><option value="120">120 h</option></select>
         </section>
         <section id="snowControls" class="snow-controls" aria-label="Sniega prognozes laiks" hidden>
           <strong id="snowTimeLabel">Ielādē sniega segas prognozi…</strong>
@@ -138,10 +133,11 @@
             <span><i></i>Nepietiekami dati</span>
           </div>
           <p class="sidebar-note">Meteoroloģiska aplēse. Faktiskais augsnes stāvoklis jāpārbauda laukā.</p>
-          <p class="sidebar-note"><a href="FROST_METHODOLOGY.md" target="_blank" rel="noopener">Pilna sasaluma metodoloģija</a></p>
+          <p class="sidebar-note"><a href="reports/Sasaluma_modela_metodologija_V4_ar_atsaucem.docx" target="_blank" rel="noopener" type="application/vnd.openxmlformats-officedocument.wordprocessingml.document">Sasaluma modeļa atskaite · Word</a></p>
         </section>
         <details class="extra-layers">
-          <summary>Papildu slāņi</summary>
+          <summary>Izpētes un papildu slāņi</summary>
+          <button type="button" class="model-button research-button" data-model="moisture"><span>Mitruma datu slāņi <span aria-hidden="true">↗</span></span><small id="moistureStatus">Ārpus riska novērtējuma</small></button>
           <label><input id="toggleSoil" type="checkbox" disabled /> 15 cm augsnes temperatūra</label>
           <div id="soilControls" class="frost-controls" hidden>
           <div id="frostDate" class="snow-time-extent">Ielādē mērījumus…</div>
@@ -154,20 +150,46 @@
           <p class="sidebar-note">Diennakts vidējais 15 cm dziļumā, interpolēts no sešām stacijām. Kvalitātes karodziņi vēl nav filtrēti; virskārtas stāvoklis laukā var atšķirties.</p>
           <div id="frostStations" class="frost-stations"></div>
           </div>
-          <label><input id="toggleLandcover" type="checkbox" disabled /><span class="swatch landcover"></span>Grassland + Cropland</label>
+          <label><input id="toggleLandcover" type="checkbox" disabled /><span class="swatch landcover"></span>Zālāji un aramzeme</label>
           <label><input id="toggleWater" type="checkbox" disabled /><span class="swatch water"></span>Ūdeņi</label>
         </details>
       </section>
+        <details class="operations">
+          <summary><span class="summary-label"><i class="status-dot" id="operationsDot"></i>Datu atjaunošana</span><span id="operationsBadge" class="data-badge">Pārbauda…</span></summary>
+          <dl id="operationsSummary" class="operation-times"><div><dt>Pēdējā pārbaude</dt><dd>—</dd></div></dl>
+          <p class="sidebar-note"><a id="operationsWorkflow" href="https://github.com/dboka/Izstrade_kutsmesli/actions/workflows/operations.yml" target="_blank" rel="noopener">Skatīt GitHub darbplūsmas statusu</a></p>
+          <ul id="operationsDatasets" aria-label="Datu avotu aktualitāte"></ul>
+        </details>
+        <div class="rail-footer"><button type="button" data-open-rules>Izkliedes noteikumi ↗</button></div>
+      </aside>
+      <div class="map-caption"><span class="map-caption-dot" aria-hidden="true"></span><span id="mapHint">Izvēlieties vietu kartē</span><span class="map-caption-detail">1 × 1 km</span></div>
+      <section id="riskTimelinePanel" class="risk-timeline" aria-label="Izkliedes riska laiks">
+        <div class="risk-timeline-heading"><label for="riskTimelineSlider">Kartes laiks · <strong id="riskTimelineTime">Aktuāli</strong></label>
+          <button id="riskTimelineLatest" type="button">Aktuāli</button></div>
+        <div class="risk-timeline-navigation">
+          <button id="riskTimelinePrevious" type="button" disabled aria-label="Iepriekšējais riska termiņš">←</button>
+          <input id="riskTimelineSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Riska laika slīdnis" />
+          <button id="riskTimelineNext" type="button" disabled aria-label="Nākamais riska termiņš">→</button>
+        </div>
+        <div class="risk-timeline-extent"><span id="riskTimelineStart">01.11.2026.</span><span id="riskTimelineCount"></span><span>Aktuāli</span></div>
+        <p id="riskTimelineStatus" class="sidebar-note" role="status">Ielādē riska vēsturi…</p>
+      </section>
+
 
       <aside class="info" aria-live="polite" hidden>
-        <div id="infoLabel" class="info-label"></div>
+        <div class="info-heading"><div id="infoLabel" class="info-label"></div><button id="infoClose" class="icon-button" type="button" aria-label="Aizvērt lauka informāciju">×</button></div>
         <strong id="infoTitle"></strong>
         <div id="infoDetail" class="info-detail"></div>
         <div id="cellResult" class="cell-result" hidden>
-          <strong id="resultStatus"></strong>
-          <div id="resultReasons"></div>
-          <div id="resultMeta"></div>
-          <button id="whyCellButton" type="button">Skatīt pamatojumu →</button>
+          <section id="riskSummary" class="risk-summary" aria-label="Izvēlētās šūnas riska novērtējums">
+            <div class="result-heading"><span id="resultIcon" class="result-icon" aria-hidden="true">–</span><strong id="resultStatus"></strong></div>
+            <p id="resultTime" class="result-time"></p>
+            <p id="resultExplanation" class="result-explanation" hidden></p>
+            <div id="resultReasons" class="condition-list"></div>
+            <p id="resultAdvice" class="result-advice"></p>
+            <details id="resultTechnical" class="result-technical"><summary>Aprēķins un datu laiki</summary><div id="resultMeta"></div></details>
+          </section>
+          <button id="whyCellButton" type="button">Skatīt sasaluma un sniega datus →</button>
           <section id="thermalCell" class="frost-history thermal-cell" hidden></section>
           <div id="frostHistory" class="frost-history" hidden>
             <strong>Temperatūras gaita kopš 1. augusta</strong>
@@ -191,5 +213,29 @@
 
       <div id="status" class="status" role="status">Ielādē karti…</div>
     </main>
+    <dialog id="welcomeDialog" class="welcome-dialog" aria-labelledby="welcomeTitle">
+      <div class="welcome-top"><button class="icon-button" id="welcomeClose" type="button" aria-label="Aizvērt ievadu">×</button></div>
+      <h2 id="welcomeTitle">Kūtsmēslus nedrīkst izkliedēt</h2>
+      <p class="welcome-lead">uz sasalušas, sniega klātas vai pārmitras augsnes.</p>
+      <div class="welcome-rules">
+        <button type="button" data-intro-layer="frost"><span class="rule-symbol frost-symbol" aria-hidden="true">❄</span><span><strong>Sasalusi augsne</strong><small>Skatiet sasaluma modeli</small></span><span class="rule-arrow" aria-hidden="true">↗</span></button>
+        <button type="button" data-intro-layer="snow"><span class="rule-symbol snow-symbol" aria-hidden="true">≋</span><span><strong>Sniega klāta augsne</strong><small>Skatiet sniega prognozi</small></span><span class="rule-arrow" aria-hidden="true">↗</span></button>
+        <button type="button" data-intro-layer="precipitation" disabled aria-disabled="true" class="development-rule"><span class="rule-symbol wet-symbol" aria-hidden="true">≈</span><span><strong>Pārmitra augsne</strong><small>Modelis ir izstrādes stadijā</small></span><span class="neutral-badge">Izstrādē</span></button>
+      </div>
+      <details class="legal-details" id="legalDetails"><summary>Kas vēl jāievēro? <span>MK noteikumi Nr. 834</span></summary>
+        <ul>
+          <li>Palienēs un plūdu riska vietās izkliedē tikai pēc plūdu sezonas. Jāievēro aizsargjoslas un aizsargājamo teritoriju prasības.</li>
+          <li>Īpaši jutīgajās teritorijās kūtsmēslu un fermentācijas atlieku izkliede aizliegta no 20. oktobra līdz 15. martam; zālājiem — no 5. novembra līdz 15. martam.</li>
+          <li>Ar kūtsmēsliem un fermentācijas atliekām gadā nepārsniedz 170 kg slāpekļa uz hektāru.</li>
+          <li>Pakaišu kūtsmēslus un cieto fermentācijas atlieku frakciju iestrādā 24 h laikā; šķidros kūtsmēslus, vircu un šķidro frakciju — 12 h laikā. Papildmēslojumam ir izņēmumi.</li>
+          <li>Jāievēro arī nogāžu, mēslošanas plānošanas, uzskaites un rudens iestrādes prasības. Pilnu piemērojamo prasību tekstu skatiet noteikumos.</li>
+        </ul>
+        <a href="https://likumi.lv/ta/id/271376" target="_blank" rel="noopener noreferrer">Lasīt MK noteikumus Nr. 834 ↗</a>
+      </details>
+      <p class="welcome-caveat">Karte novērtē sasaluma un sniega risku. Mitruma modelis ir izstrādes fāzē.</p>
+      <div class="welcome-actions"><button id="startTour" class="secondary-button" type="button">Īsā pamācība <span aria-hidden="true">→</span></button><button id="enterMap" class="primary-button" type="button">Atvērt karti <span aria-hidden="true">→</span></button></div>
+    </dialog>
+    <section id="tourCard" class="tour-card" hidden aria-label="Kartes pamācība" role="region" tabindex="-1"><div class="tour-heading"><span class="eyebrow" id="tourProgress">1 / 3</span><button id="tourClose" class="icon-button" type="button" aria-label="Beigt pamācību">×</button></div><h2 id="tourTitle"></h2><p id="tourText"></p><div class="tour-actions"><button id="tourPrevious" type="button">← Atpakaļ</button><button id="tourNext" class="primary-button" type="button">Tālāk →</button></div></section>
+    <noscript><div class="noscript-message">Lai atvērtu interaktīvo karti, pārlūkā jāieslēdz JavaScript.</div></noscript>
   </body>
 </html>

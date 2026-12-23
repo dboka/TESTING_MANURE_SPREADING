@@ -1,6 +1,27 @@
 const DATA_ROOT = "data";
 const LATVIA_BOUNDS = L.latLngBounds([55.55, 20.45], [58.25, 28.35]);
 const GRID_ZOOM = 10;
+const SITE = window.KIRI_SITE || { mode: "operational", repository: "dboka/Izstrade_kutsmesli" };
+const frozenSite = SITE.mode === "archive";
+const siteTime = () => frozenSite ? new Date(SITE.evaluated_at_utc) : new Date();
+const localRuntime = fetch("data/local/runtime.json", { cache: "no-store" })
+  .then(response => response.ok ? response.json() : {}).catch(() => ({}));
+
+async function loadLatestThermal() {
+  const runtime = await localRuntime;
+  const response = await fetch(runtime.thermal_latest || `${DATA_ROOT}/thermal/latest.json`, { cache: "no-cache" });
+  if (!response.ok) return null;
+  const data = await response.json();
+  if (frozenSite) Object.assign(data, { thermal_snapshot: true, reference_time_utc: SITE.evaluated_at_utc });
+  const productPath = runtime.thermal_latest || `${DATA_ROOT}/thermal/latest.json`;
+  data.metrics_root = productPath.slice(0, productPath.lastIndexOf("/"));
+  if (runtime.hourly_observations) {
+    const status = await fetch("data/local/thermal/status.json", { cache: "no-store" })
+      .then(reply => reply.ok ? reply.json() : null).catch(() => null);
+    data.update_failed = status?.ok === false && Date.parse(status.attempted_at_utc) >= Date.parse(data.generated_at_utc);
+  }
+  return data;
+}
 
 const map = L.map("map", {
   preferCanvas: true,
@@ -120,6 +141,7 @@ let frostDataPromise;
 let frostDataLoadedAt = 0;
 let frostLatest;
 let thermalLatest;
+let lastLiveThermal;
 let thermalHistoryEntries = {};
 let thermalRenderSequence = 0;
 let frostCellIndex;
@@ -139,6 +161,7 @@ let archiveEntries = [];
 let selectedArchive;
 let operationalRiskBins;
 let mapDataSequence = 0;
+let pendingCellLocation;
 
 const localDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Riga", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
@@ -151,7 +174,7 @@ function localDateHour(value) {
 }
 
 function evaluationNow() {
-  if (!selectedArchive) return new Date();
+  if (!selectedArchive) return siteTime();
   const hour = snowForecast?.hours?.[snowHourIndex];
   return new Date(Math.max(Date.parse(selectedArchive.captured_at_utc), Date.parse(hour) || 0));
 }
@@ -170,11 +193,43 @@ async function loadOperationalStatus() {
     const response = await fetch(`${DATA_ROOT}/operational/status.json`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
+    const runtime = await localRuntime;
+    if (runtime.hourly_observations) {
+      const [local, snow, rain] = await Promise.all([
+        loadLatestThermal().catch(() => null), loadSnowData().catch(() => null),
+        fetch(`${DATA_ROOT}/precipitation/forecast.json`, { cache: "no-cache" }).then(response => response.ok ? response.json() : null).catch(() => null),
+      ]);
+      if (local) data.datasets.thermal = { source_time_utc: local.data_time_utc,
+        fresh: true, threshold_hours: local.stale_after_hours, ok: true };
+      if (snow) data.datasets.snow = { source_time_utc: snow.source_updated_at_utc || snow.downloaded_at_utc,
+        fresh: true, threshold_hours: 24, ok: true };
+      if (rain) data.datasets.precipitation = { source_time_utc: rain.issued_at_utc,
+        fresh: true, threshold_hours: 12, ok: true };
+    }
     const nextCheck = new Date(data.next_check_utc);
-    const checkTiming = Date.now() > nextCheck.getTime() + 30 * 60_000
-      ? `plānotā pārbaude ${operationStamp.format(nextCheck)} kavējas`
-      : `nākamā plānota ${operationStamp.format(nextCheck)}`;
-    operationsSummary.textContent = `Pēdējā publicētā pārbaude ${operationStamp.format(new Date(data.validated_at_utc))} · ${checkTiming} · ${data.workflow_state === "ready" ? "dati pārbaudīti" : "daļai avotu ir problēma"}`;
+    const delayed = !frozenSite && Date.now() > nextCheck.getTime() + 30 * 60_000;
+    const ready = data.workflow_state === "ready";
+    document.getElementById("operationsBadge").textContent = delayed ? "Pārbaude kavējas" : ready ? "Pārbaudīti" : "Daļēji dati";
+    document.getElementById("operationsDot").className = `status-dot ${delayed ? "delayed" : ready ? "ready" : "problem"}`;
+    operationsSummary.replaceChildren(...[
+      ["Pēdējā pārbaude", operationStamp.format(new Date(data.validated_at_utc))],
+      [delayed ? "Pārbaude kavējas" : "Nākamā pārbaude", operationStamp.format(nextCheck)],
+    ].map(([label, text], index) => {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      const value = document.createElement("dd");
+      term.textContent = label;
+      value.textContent = text;
+      if (delayed && index === 1) row.className = "delayed";
+      row.append(term, value);
+      return row;
+    }));
+    if (frozenSite) {
+      document.getElementById("operationsBadge").textContent = "Arhīvs";
+      operationsSummary.textContent = `Saglabātā versija ${operationStamp.format(siteTime())}. Automātiska datu atjaunošana ir izslēgta.`;
+      operationsWorkflow.textContent = "Skatīt pēdējās izvietošanas darbplūsmu ↗";
+      operationsWorkflow.href = `https://github.com/${SITE.repository}/actions`;
+    }
     const labels = { snow: "Sniegs", precipitation: "Nokrišņi", hsaf_h28: "H28", ifs: "IFS", frost: "Augsnes temperatūra 15 cm", thermal: "Augsnes termiskais stāvoklis" };
     operationsDatasets.replaceChildren(...Object.entries(labels).map(([name, label]) => {
       const state = data.datasets?.[name];
@@ -182,11 +237,17 @@ async function loadOperationalStatus() {
       const title = document.createElement("span");
       const value = document.createElement("strong");
       title.textContent = label;
-      value.textContent = state?.source_time_utc
-        ? `${operationStamp.format(new Date(state.source_time_utc))}${state.fresh ? "" : " · novecojis"}${state.ok === false ? " · kļūda" : state.ok === null ? " · nav tiešās piekļuves" : ""}`
-        : "Nav datu";
-      if (!state?.fresh || state?.ok !== true) value.classList.add("stale");
+      const age = (siteTime().getTime() - Date.parse(state?.source_time_utc)) / 3600000;
+      const fresh = state?.fresh && Number.isFinite(age) && age >= -1 && age <= state.threshold_hours;
+      value.textContent = state?.source_time_utc ? operationStamp.format(new Date(state.source_time_utc)) : "Nav datu";
+      if (!fresh || state?.ok !== true) value.classList.add("stale");
       row.append(title, value);
+      const notes = [!fresh && state?.source_time_utc ? "Novecojuši dati" : "", state?.ok === false ? "Atjaunošanas kļūda" : state?.ok === null ? "Nav tiešās piekļuves" : ""].filter(Boolean);
+      if (notes.length) {
+        const note = document.createElement("small");
+        note.textContent = notes.join(" · ");
+        row.append(note);
+      }
       return row;
     }), (() => {
       const row = document.createElement("li");
@@ -198,20 +259,23 @@ async function loadOperationalStatus() {
       return row;
     })());
   } catch (error) {
-    operationsSummary.textContent = `Atjaunošanas statuss nav pieejams: ${error.message}`;
+    operationsSummary.textContent = "Atjaunošanas statusu neizdevās pārbaudīt.";
+    document.getElementById("operationsBadge").textContent = "Nav statusa";
+    document.getElementById("operationsDot").className = "status-dot problem";
   }
 }
 
 async function loadWorkflowStatus() {
+  operationsWorkflow.href = `https://github.com/${SITE.repository}/actions/workflows/operations.yml`;
   try {
-    const response = await fetch("https://api.github.com/repos/dboka/TESTING_MANURE_SPREADING/actions/workflows/operations.yml/runs?per_page=1", { cache: "no-store" });
+    const response = await fetch(`https://api.github.com/repos/${SITE.repository}/actions/workflows/operations.yml/runs?per_page=1`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const run = (await response.json()).workflow_runs?.[0];
     if (!run) return;
     const state = run.status === "completed"
       ? run.conclusion === "success" ? "veiksmīga" : "neizdevās"
       : "notiek";
-    operationsWorkflow.textContent = `GitHub darbplūsma: ${state} · ${operationStamp.format(new Date(run.created_at))}`;
+    operationsWorkflow.textContent = `GitHub · ${state} · ${operationStamp.format(new Date(run.created_at))} ↗`;
     operationsWorkflow.href = run.html_url;
     operationsWorkflow.classList.toggle("stale", run.status === "completed" && run.conclusion !== "success");
   } catch (_) {
@@ -343,7 +407,7 @@ function updateHover() {
     if (hoverFeature) clearHover();
     return;
   }
-  map.getContainer().style.cursor = gridVisible ? "pointer" : "";
+  map.getContainer().style.cursor = "pointer";
   if (feature !== hoverFeature) {
     if (hoverLayer) map.removeLayer(hoverLayer);
     hoverFeature = feature;
@@ -375,6 +439,8 @@ map.on("movestart", clearHover);
 
 function clearSelection() {
   snowSequence += 1;
+  document.body.classList.remove("cell-open");
+  pendingCellLocation = undefined;
   if (selectedCellLayer) map.removeLayer(selectedCellLayer);
   selectedCellLayer = undefined;
   selectedCellFeature = undefined;
@@ -401,6 +467,7 @@ function clearSelection() {
 }
 
 function selectCell(feature) {
+  document.body.classList.toggle("cell-open", viewMode === "risk");
   precipitation.selectCell(feature.properties.grid_id);
   ifs.selectCell(feature.properties.grid_id);
   const sequence = ++snowSequence;
@@ -417,13 +484,14 @@ function selectCell(feature) {
     style: { renderer, color: "#163e2e", weight: 2.2, opacity: 1, fillColor: "#f5d274", fillOpacity: 0.2 },
   }).addTo(map);
   renderThermalCell();
-  showInfo("1 × 1 km šūna", `Šūna ${feature.properties.grid_id} · ${selectedMunicipality.properties.municipality_name}`, "");
+  showInfo("Izvēlētais laukums · 1 × 1 km", selectedMunicipality.properties.municipality_name, "");
   cellResult.hidden = false;
   cellResult.className = "cell-result";
   resultStatus.textContent = "Ielādē šūnas rezultātu…";
   resultReasons.textContent = "";
   resultMeta.textContent = "";
-  whyCellButton.hidden = viewMode !== "risk";
+  KiriRiskSummary.loading();
+  whyCellButton.hidden = true;
   const code = String(selectedMunicipality.properties.municipality_code);
   (snowForecast ? Promise.resolve({ forecast: snowForecast, config: snowConfig }) : loadSnowData())
     .then(async ({ forecast, config }) => ({
@@ -441,8 +509,9 @@ function selectCell(feature) {
   }).catch((error) => {
     if (sequence !== snowSequence) return;
     cellResult.className = "cell-result insufficient";
-    resultStatus.textContent = "Nepietiek datu";
-    resultReasons.textContent = error.message;
+    KiriRiskSummary.render({ status: "insufficient", models: {} });
+    document.getElementById("resultExplanation").textContent = "Šūnas datus neizdevās ielādēt. Mēģiniet izvēlēties laukumu vēlreiz.";
+    resultMeta.textContent = error.message;
   });
 }
 
@@ -454,24 +523,8 @@ function renderSelectedCell() {
   const result = withFrostModel(snowResult, cellId, now);
   selectedCellContext.result = result;
   cellResult.className = `cell-result ${result.status}`;
-  resultStatus.textContent = result.reasons.length
-    ? `${result.label} · ${result.reasons[0].title.toLowerCase()}` : result.label;
-  resultReasons.replaceChildren();
-  if (result.reasons.length) {
-    for (const reason of result.reasons) {
-      const paragraph = document.createElement("p");
-      paragraph.textContent = reason.detail;
-      resultReasons.append(paragraph);
-    }
-  } else {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = result.status === "insufficient"
-      ? result.models.snow.status === "unavailable"
-        ? `Sniega prognoze šai stundai nav pieejama. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Augsnes termiskā stāvokļa aplēse nav pieejama." : ""}`
-        : `Sniega prognoze šai stundai rāda 0 cm. Mitrums vēl nav novērtēts.${result.models.frost.status === "unavailable" ? " Augsnes termiskā stāvokļa aplēse nav pieejama." : ""}`
-      : "Izvēlētajā laikā nevienā modelī ierobežojums nav konstatēts.";
-    resultReasons.append(paragraph);
-  }
+  const selectedTime = result.forecast_hour_utc || selectedArchive?.captured_at_utc;
+  KiriRiskSummary.render(result, selectedTime ? KiriSnow.timeLabel(selectedTime).replace(/:(\d{2})$/, ".$1") : "Izvēlētajai stundai nav prognozes");
   const time = selectedArchive?.reconstructed ? `Diena ${selectedArchive.date} · `
     : result.forecast_hour_utc ? `Stunda ${KiriSnow.timeLabel(result.forecast_hour_utc)} · ` : "Šai stundai nav prognozes · ";
   const frostMeta = result.models.frost.value !== null
@@ -487,20 +540,32 @@ function renderSelectedCell() {
     const age = Math.max(0, (now - Date.parse(forecast.source_updated_at_utc || forecast.downloaded_at_utc)) / 3600000);
     resultMeta.textContent = `${time}Prognozes vecums ${age.toLocaleString("lv-LV", { maximumFractionDigits: 1 })} h · Sniega punkts ${(match[1] / 1000).toLocaleString("lv-LV", { maximumFractionDigits: 1 })} km attālumā${frostMeta}.`;
   }
+  resultMeta.prepend(document.createTextNode(`Šūna ${cellId} · `));
+  for (const [name, model] of Object.entries(result.models)) {
+    if (!["snow", "frost"].includes(name) || !model.data_time_utc) continue;
+    const source = document.createElement("p");
+    source.textContent = `${name === "snow" ? "Sniega prognozes stunda" : "Sasaluma novērojumi"}: ${KiriSnow.timeLabel(model.data_time_utc)}.`;
+    resultMeta.append(source);
+  }
   for (const [model, element] of Object.entries(modelStatuses)) {
     if (model === "moisture" && viewMode === "why" && activeModel === "moisture") continue;
     const item = result.models[model];
     element.textContent = item.data_time_utc
       ? `${item.label} · ${KiriSnow.timeLabel(item.data_time_utc)}` : item.label;
   }
-  whyCellButton.hidden = viewMode !== "risk";
+  whyCellButton.hidden = true;
   frostHistoryPanel.hidden = viewMode !== "why" || activeModel !== "frost" || !toggleSoil.checked;
   renderThermalCell();
   if (!frostHistoryPanel.hidden) renderFrostHistory();
 }
 
 function withFrostModel(snowResult, cellId, now) {
-  if (selectedArchive && !thermalLatest) return KiriRisk.withFrost(snowResult, frostObservation(cellId), now);
+  // Immutable operational archives retain the coverage used when published.
+  if (selectedArchive?.operational && selectedArchive.riskMethodVersion < 2) {
+    snowResult = { ...snowResult, models: { ...snowResult.models,
+      moisture: { ...snowResult.models.moisture, included: true } } };
+  }
+  if (!thermalLatest) return KiriRisk.withFrost(snowResult, frostObservation(cellId), now);
   return KiriRisk.withThermal(snowResult, KiriFrost.cell(thermalLatest, cellId, now), KiriFrost.labels, now);
 }
 
@@ -968,6 +1033,12 @@ async function refreshVisibleGrid() {
       gridCache.delete(oldestUnused);
     }
     gridLayer.canvas.dataset.refreshMs = (performance.now() - started).toFixed(1);
+    if (pendingCellLocation) {
+      const location = pendingCellLocation;
+      pendingCellLocation = undefined;
+      const cell = gridIndex?.find(location);
+      if (cell) selectCell(cell);
+    }
     if (status.textContent.startsWith("Režģa datus")) showStatus("");
   } catch (error) {
     if (sequence !== loadSequence) return;
@@ -976,16 +1047,30 @@ async function refreshVisibleGrid() {
 }
 
 map.on("click", (event) => {
-  if (map.getZoom() < GRID_ZOOM) return;
+  if (map.getZoom() < GRID_ZOOM) {
+    if (!municipalityIndex?.find(event.latlng)) return;
+    pendingCellLocation = event.latlng;
+    map.setView(event.latlng, GRID_ZOOM, { animate: false });
+    return;
+  }
   const cell = gridIndex?.find(event.latlng);
   if (cell) selectCell(cell);
 });
 
 map.on("moveend", refreshVisibleGrid);
 
+function fitCountry() {
+  if (!municipalityLayer) return;
+  const narrow = matchMedia("(max-width: 560px)").matches;
+  map.fitBounds(municipalityLayer.getBounds(), {
+    paddingTopLeft: [16, narrow ? 12 : 40],
+    paddingBottomRight: [16, narrow ? 24 : 80],
+    maxZoom: 7, animate: false,
+  });
+}
 backButton.addEventListener("click", () => {
   clearSelection();
-  map.fitBounds(municipalityLayer.getBounds(), { padding: [24, 24], maxZoom: 7, animate: false });
+  fitCountry();
 });
 
 const SparseTileLayer = L.TileLayer.extend({
@@ -1111,7 +1196,7 @@ function updateSnowTimeLabel() {
   const offset = snowHourIndex - snowFirstIndex;
   const label = KiriSnow.timeLabel(snowForecast.hours[snowHourIndex]).replace(/:(\d{2})$/, ".$1");
   snowTimeLabel.textContent = selectedArchive ? `Arhīvs · ${label}` : `${label} (+${offset} h)`;
-  riskTimeLabel.textContent = `${selectedArchive ? selectedArchive.operational ? "Operatīvais arhīvs" : "Dienas arhīvs" : "Izvēlētais laiks"}: ${label}`;
+  riskTimeLabel.textContent = `${selectedArchive ? selectedArchive.operational ? "Operatīvais arhīvs" : "Dienas arhīvs" : frozenSite ? "Saglabātais laiks" : "Izvēlētais laiks"}: ${label}`;
 }
 
 function layerMode() {
@@ -1138,11 +1223,25 @@ function layerOptions(mode, cells, forecast, config) {
     }
   } else {
     const now = evaluationNow();
-    const snowResults = forecast.points.map((point) =>
-      KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, null, now));
+    const snowStatuses = forecast.points.map((point) =>
+      KiriRisk.evaluatePoint(point[2], forecast, config, snowHourIndex, null, now).models.snow.status);
+    const thermalFresh = KiriFrost.fresh(thermalLatest, now);
+    const future = Date.parse(forecast.hours[snowHourIndex]) > Math.floor(now.getTime() / 3600000) * 3600000;
+    const moistureStatus = selectedArchive?.operational && selectedArchive.riskMethodVersion < 2 ? "unassessed" : "excluded";
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i];
-      bins[i] = withFrostModel(snowResults[cell[1]], cell[0], now).bin;
+      let frostStatus = "unavailable";
+      if (!thermalLatest) {
+        const base = KiriRisk.evaluatePoint(forecast.points[cell[1]][2], forecast, config, snowHourIndex, null, now);
+        bins[i] = withFrostModel(base, cell[0], now).bin;
+        continue;
+      }
+      if (thermalFresh && !future) {
+        const index = thermalLatest.index.get(cell[0]);
+        const state = index === undefined ? 6 : thermalLatest.independent[index];
+        frostStatus = state === 3 ? "restriction" : state === 2 || state === 4 ? "warning" : state === 1 ? "clear" : "unavailable";
+      }
+      bins[i] = KiriRisk.bins[KiriRisk.combinedStatus(snowStatuses[cell[1]], frostStatus, moistureStatus)];
     }
   }
   options.cellBins = bins;
@@ -1166,13 +1265,28 @@ function showForecastLayer() {
 }
 
 function syncView() {
-  document.querySelector(".topbar h1").textContent = "Izkliedes risks";
-  viewButton.hidden = false;
+  document.body.classList.toggle("archive-site", frozenSite);
+  const siteNotice = document.getElementById("siteModeNotice");
+  siteNotice.hidden = !frozenSite;
+  if (frozenSite) siteNotice.textContent = `Arhīva versija · ${KiriSnow.timeLabel(SITE.evaluated_at_utc)}. Datu atjaunošana izslēgta.`;
+  document.body.classList.toggle("cell-open", !!selectedCellFeature && viewMode === "risk");
+  document.body.classList.toggle("risk-active", viewMode === "risk");
+  viewButton.hidden = true;
+  const currentLayer = viewMode === "risk" ? "risk" : activeModel;
+  document.querySelectorAll("[data-layer]").forEach(button => {
+    const active = button.dataset.layer === currentLayer;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  document.getElementById("modelViewTitle").textContent = { frost: "Augsnes sasalums", snow: "Sniega prognoze", precipitation: "Mitrums", moisture: "Mitruma dati" }[activeModel];
+  document.getElementById("modelViewDescription").textContent = activeModel === "moisture"
+    ? "Izpētes slāņi · netiek izmantoti riska novērtējumā."
+    : activeModel === "precipitation" ? "Nokrišņu prognoze pa stundām." : "Izvēlieties vietu kartē, lai apskatītu pamatojumu.";
   snapshotSelect.disabled = archiveEntries.length === 0;
   riskView.hidden = viewMode !== "risk";
   whyView.hidden = viewMode !== "why";
   viewButton.textContent = viewMode === "risk" ? "Kāpēc?" : "Atpakaļ uz risku";
-  whyCellButton.hidden = viewMode !== "risk";
+  whyCellButton.hidden = true;
   const historyNotice = selectedArchive?.riskTimeline
     ? `V4 sasaluma pārrēķins uz ${operationStamp.format(new Date(selectedArchive.captured_at_utc))}. ${selectedArchive.snowMissing ? "Sniega prognoze nav saglabāta; sasaluma risks ir novērtēts atsevišķi." : "Pievienota tajā laikā pieejamā sniega prognoze."}`
     : selectedArchive?.reconstructed
@@ -1197,9 +1311,16 @@ function syncView() {
   if (!frostLatest) toggleSoil.checked = false;
   frostControls.hidden = !frostActive || toggleSoil.checked;
   soilControls.hidden = !frostActive || !toggleSoil.checked;
-  const current = KiriFrost.fresh(thermalLatest, evaluationNow());
+  const quality = KiriFrost.freshness(thermalLatest, evaluationNow());
+  const current = quality.usable;
+  const updateNote = quality.state === "delayed" ? "atjaunošana kavējas; rāda pēdējo derīgo aprēķinu"
+    : quality.carried_forward ? "gaida jaunāko aprēķinu" : "";
+  const dataNotice = document.getElementById("riskDataNotice");
+  dataNotice.hidden = frozenSite || !!selectedArchive || !updateNote;
+  dataNotice.classList.toggle("delayed", quality.state === "delayed");
+  dataNotice.textContent = updateNote ? `Sasalums: ${KiriSnow.timeLabel(thermalLatest.data_time_utc)} novērojumi · ${updateNote}.` : "";
   thermalDate.textContent = thermalLatest
-    ? `${thermalLatest.reconstructed ? "Vēsturisks pārrēķins · " : ""}Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}${current ? "" : " · novecojuši"}`
+    ? `${thermalLatest.reconstructed ? "Vēsturisks pārrēķins · " : ""}Novērojumi līdz ${KiriSnow.timeLabel(thermalLatest.data_time_utc)}${current ? updateNote ? ` · ${updateNote}` : "" : " · novecojuši"}`
     : selectedArchive ? "Šim laikam termiskā klasifikācija nav saglabāta." : "Novērtējums nav pieejams.";
   if (!selectedCellFeature && frostActive) {
     modelStatuses.frost.textContent = current ? "Izvēlieties šūnu" : KiriFrost.labels[KiriFrost.unknown];
@@ -1231,12 +1352,15 @@ function syncView() {
   const moistureAvailable = !selectedArchive || selectedArchive.operational;
   moisture.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
   ifs.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
-  precipitation.activate(viewMode === "why" && activeModel === "moisture" && moistureAvailable);
+  document.getElementById("precipitationControls").hidden = viewMode !== "why" || activeModel !== "precipitation";
+  document.body.classList.toggle("precipitation-active", viewMode === "why" && activeModel === "precipitation");
+  precipitation.setReference(selectedArchive?.captured_at_utc || new Date().toISOString(), !!selectedArchive);
+  precipitation.activate(viewMode === "why" && activeModel === "precipitation");
 }
 
 function advanceExistingSnowHour() {
   if (!snowForecast) return false;
-  const nowHour = new Date(Math.floor(Date.now() / 3600000) * 3600000).toISOString().slice(0, 19) + "Z";
+  const nowHour = new Date(Math.floor(siteTime().getTime() / 3600000) * 3600000).toISOString().slice(0, 19) + "Z";
   snowFirstIndex = snowForecast.hours.indexOf(nowHour);
   snowHourIndex = snowFirstIndex;
   snowTimeSlider.max = String(snowFirstIndex < 0 ? 0 : Math.min(59, snowForecast.hours.length - snowFirstIndex - 1));
@@ -1252,7 +1376,7 @@ function advanceExistingSnowHour() {
   return true;
 }
 
-async function loadSnowMap(snapshot) {
+async function loadSnowMap(snapshot, { resetTime = false } = {}) {
   const sequence = ++mapDataSequence;
   const wasArchive = !!selectedArchive;
   const previouslySelected = snowForecast?.hours[snowHourIndex];
@@ -1270,8 +1394,7 @@ async function loadSnowMap(snapshot) {
         frostDate.textContent = `Sasaluma dati nav pieejami: ${error.message}`;
         return null;
       }),
-      fetch(`${DATA_ROOT}/thermal/latest.json`, { cache: "no-cache" })
-        .then(response => response.ok ? response.json() : null).catch(() => null),
+      loadLatestThermal().catch(() => null),
     ]);
   }
   const geometry = await loadSnowGeometry(forecast);
@@ -1303,11 +1426,15 @@ async function loadSnowMap(snapshot) {
     toggleSoil.checked = false;
   }
   operationalRiskBins = snapshot?.riskBins;
-  try {
-    thermalLatest = KiriFrost.decode(thermal, geometry);
-  } catch {
-    thermalLatest = null;
+  let nextThermal;
+  try { nextThermal = KiriFrost.decode(thermal, geometry); } catch { nextThermal = null; }
+  // Retain the last product on a refresh error; its original source time still
+  // controls usability, so keeping it cannot extend the model's expiry.
+  if (!nextThermal && !snapshot && lastLiveThermal?.layout === geometry.point_layout_hash) {
+    nextThermal = { ...lastLiveThermal, update_failed: true };
   }
+  thermalLatest = nextThermal;
+  if (!snapshot && nextThermal && !nextThermal.reconstructed && !nextThermal.thermal_snapshot) lastLiveThermal = nextThermal;
   if (frostData) applyFrostData(frostData.latest, frostData.stations);
   else {
     frostLatest = undefined;
@@ -1333,13 +1460,13 @@ async function loadSnowMap(snapshot) {
     first = indices[0] ?? -1;
     last = indices.at(-1) ?? -1;
   } else {
-    const nowHour = new Date(Math.floor(Date.now() / 3600000) * 3600000).toISOString().slice(0, 19) + "Z";
+    const nowHour = new Date(Math.floor(siteTime().getTime() / 3600000) * 3600000).toISOString().slice(0, 19) + "Z";
     first = forecast.hours.indexOf(nowHour);
     last = first < 0 ? -1 : Math.min(forecast.hours.length - 1, first + 59);
   }
   snowFirstIndex = first;
   const maxOffset = first < 0 ? 0 : last - first;
-  const previousIndex = previouslySelected && wasArchive === !!snapshot
+  const previousIndex = !resetTime && previouslySelected && wasArchive === !!snapshot
     ? forecast.hours.indexOf(previouslySelected) : -1;
   if (first < 0) snowHourIndex = -1;
   else if (previousIndex >= first && previousIndex <= last) snowHourIndex = previousIndex;
@@ -1479,6 +1606,7 @@ async function loadOperationalSnapshot(entry) {
   }
   if (thermal && thermalMetrics) thermal.archived_metrics = thermalMetrics;
   return { entry: { ...entry, forecast_hour_utc: manifest.forecast_hour_utc,
+      riskMethodVersion: manifest.risk_method_version || 1,
       snow_version_time_utc: forecast.version_time_utc,
       frost_observed_date: frost.date },
     forecast, config, frost, stations, riskBins, ifsForecast, ifsGrid,
@@ -1585,9 +1713,41 @@ toggleSoil.addEventListener("change", () => {
 for (const button of modelButtons) {
   button.addEventListener("click", () => {
     activeModel = button.dataset.model;
+    viewMode = "why";
     syncView();
+    renderSelectedCell();
   });
 }
+
+document.addEventListener("kiri:layer", event => {
+  if (!["risk", "snow", "frost", "precipitation", "moisture"].includes(event.detail)) return;
+  if (document.querySelector(`[data-layer="${event.detail}"]`)?.disabled) return;
+  viewMode = event.detail === "risk" ? "risk" : "why";
+  if (event.detail !== "risk") activeModel = event.detail;
+  if (!selectedArchive && ["risk", "frost"].includes(event.detail)) advanceExistingSnowHour();
+  syncView();
+  renderSelectedCell();
+});
+document.getElementById("infoClose").addEventListener("click", clearSelection);
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented) return;
+  if (event.key === "Escape" && !document.getElementById("welcomeDialog").open && document.getElementById("tourCard").hidden) clearSelection();
+});
+// Recalculate Leaflet's viewport only when the actual map dimensions change.
+let mapResizeFrame;
+new ResizeObserver(() => {
+  cancelAnimationFrame(mapResizeFrame);
+  mapResizeFrame = requestAnimationFrame(() => {
+    map.invalidateSize({ pan: false });
+    if (map.getZoom() < GRID_ZOOM) fitCountry();
+  });
+}).observe(map.getContainer());
+new ResizeObserver(entries => {
+  document.documentElement.style.setProperty("--mobile-rail-height", `${Math.ceil(entries[0].target.getBoundingClientRect().height)}px`);
+}).observe(document.querySelector(".control-rail"));
+new ResizeObserver(entries => {
+  document.documentElement.style.setProperty("--mobile-timeline-height", `${Math.ceil(entries[0].target.getBoundingClientRect().height)}px`);
+}).observe(document.getElementById("riskTimelinePanel"));
 
 async function start() {
   try {
@@ -1600,7 +1760,7 @@ async function start() {
     municipalityIndex = createSpatialIndex(data.features, 0.1, 0.1, true);
     municipalityLayer = L.geoJSON(data, { style: municipalityStyle, interactive: false });
     municipalityLayer.addTo(map);
-    map.fitBounds(municipalityLayer.getBounds(), { padding: [24, 24], maxZoom: 7, animate: false });
+    fitCountry();
     refreshVisibleGrid();
     showStatus("");
   } catch (error) {
@@ -1608,11 +1768,13 @@ async function start() {
   }
 }
 
+syncView();
 start();
 loadOperationalStatus();
-loadWorkflowStatus();
-setInterval(loadOperationalStatus, 10 * 60_000);
-setInterval(loadWorkflowStatus, 10 * 60_000);
+const operationsPanel = document.querySelector(".operations");
+operationsPanel.addEventListener("toggle", () => { if (!frozenSite && operationsPanel.open) loadWorkflowStatus(); });
+setInterval(() => { if (!frozenSite && !document.hidden) loadOperationalStatus(); }, 10 * 60_000);
+setInterval(() => { if (!frozenSite && !document.hidden && operationsPanel.open) loadWorkflowStatus(); }, 10 * 60_000);
 loadArchiveIndex().catch(() => { snapshotSelect.disabled = true; });
 loadRasterLayers();
 loadWaterLayer();
@@ -1681,28 +1843,29 @@ const riskTimeline = KiriRiskTimeline.create({
     frostDataPromise = undefined;
     if (!isCurrent()) return;
     snapshotSelect.value = "latest";
-    await loadSnowMap();
+    await loadSnowMap(undefined, { resetTime: true });
   },
 });
 
 setInterval(() => {
+  if (frozenSite) return;
   const hour = new Date().toISOString().slice(0, 13);
   if (hour !== snowClockHour) {
     snowClockHour = hour;
     snowRefreshCheckedAt = Date.now();
     loadArchiveIndex().catch(() => {});
     if (!selectedArchive) {
-      loadSnowMap().catch((error) => {
+      loadSnowMap(undefined, { resetTime: true }).catch((error) => {
         advanceExistingSnowHour();
         showStatus(`Neizdevās atjaunot sniega prognozi; rāda pēdējo veiksmīgo versiju. ${error.message}`);
       });
     }
   }
-  if (!selectedArchive && !document.hidden && Date.now() - snowRefreshCheckedAt >= 11 * 60_000) {
+  if (!selectedArchive && !document.hidden && Date.now() - snowRefreshCheckedAt >= 60_000) {
     snowRefreshCheckedAt = Date.now();
-    Promise.all([loadSnowData(), fetch(`${DATA_ROOT}/thermal/latest.json`, { cache: "no-cache" })
-      .then(response => response.ok ? response.json() : null).catch(() => null)]).then(async ([{ forecast }, thermal]) => {
+    Promise.all([loadSnowData(), loadLatestThermal().catch(() => null)]).then(async ([{ forecast }, thermal]) => {
       if (forecast.source_sha256 !== snowForecast?.source_sha256 ||
+          thermal?.update_failed !== thermalLatest?.update_failed ||
           thermal?.metrics_sha256 !== thermalLatest?.metrics_sha256 ||
           thermal?.generated_at_utc !== thermalLatest?.generated_at_utc) await loadSnowMap();
       if (snowRefreshFailed) {

@@ -21,19 +21,33 @@
       index: new Map(geometry.cells.map((cell, index) => [cell[0], index])) };
   }
 
+  function freshness(data, now) {
+    if (!data) return { usable: false, state: "missing", carried_forward: false };
+    const historical = data.reconstructed || data.thermal_snapshot;
+    const reference = historical ? Date.parse(data.reference_time_utc) : Number(now);
+    const source = Date.parse(data.data_time_utc);
+    const age = (reference - source) / hourMs;
+    const usable = Number.isFinite(age) && age >= 0 && age < data.stale_after_hours;
+    const hoursBehind = Math.floor(reference / hourMs) - Math.floor(source / hourMs);
+    const carried = usable && !historical && hoursBehind > 0;
+    const state = !Number.isFinite(age) ? "missing" : age < 0 ? "future" : !usable ? "expired"
+      : !historical && (data.update_failed || data.local_preview && hoursBehind > 1) ? "delayed" : carried ? "updating" : "current";
+    return { usable, state, carried_forward: carried, age_hours: age, hours_behind: hoursBehind };
+  }
+
   function fresh(data, now) {
-    if (!data) return false;
-    const reference = data.reconstructed || data.thermal_snapshot ? Date.parse(data.reference_time_utc) : now;
-    const age = (reference - Date.parse(data.data_time_utc)) / hourMs;
-    return age >= 0 && age < data.stale_after_hours;
+    return freshness(data, now).usable;
   }
 
   function cell(data, id, now) {
     const index = data?.index.get(Number(id));
-    const valid = index !== undefined && fresh(data, now);
+    const quality = freshness(data, now);
+    const valid = index !== undefined && quality.usable;
     return { category: valid ? data.categories[index] : unknown,
       independent: valid ? data.independent[index] : unknown,
-      data_time_utc: valid ? data.data_time_utc : null, index };
+      data_time_utc: valid ? data.data_time_utc : null, index,
+      carried_forward: valid && quality.carried_forward, data_state: quality.state,
+      age_hours: quality.age_hours };
   }
 
   async function metrics(path, data) {
@@ -148,7 +162,7 @@
     }
   }
 
-  const api = { unknown, labels, reasons, decode, fresh, cell, metrics, metricDetails };
+  const api = { unknown, labels, reasons, decode, fresh, freshness, cell, metrics, metricDetails };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.KiriFrost = api;
 })();

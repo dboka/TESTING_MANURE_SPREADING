@@ -35,6 +35,7 @@ for (let offset = 0; offset < bins.length; offset++) {
   };
   const point = forecast.points[cell[1]];
   const base = risk.evaluatePoint(point[2], forecast, config, hourIndex, cell[0], now);
+  if ((manifest.risk_method_version || 1) < 2) base.models.moisture.included = true;
   const expected = thermal
     ? risk.withThermal(base, thermalRules.cell(thermal, cell[0], now), thermalRules.labels, now).bin
     : risk.withFrost(base, observation, now).bin;
